@@ -38,8 +38,8 @@ export type Spine = {
 	ink: number;
 };
 /** Spines an essay's branch can grow at most: enough to see it learn, never a thicket. */
-const CAP = 16;
-const SPROUT_MS = 700;
+const CAP = 26;
+const SPROUT_MS = 1100;
 
 /**
  * Where each essay's branch sprouts its spines, in the order they appear: seeded per essay
@@ -70,15 +70,15 @@ export function spineSites(f: Flat, termD: number[]): Spine[][] {
 			t: 0.2 + 0.6 * rand(),
 			side: rand() < 0.5 ? -1 : 1,
 			out: f.d[seg + 1] >= f.d[seg] ? 1 : -1,
-			len: 3 + 3 * rand(),
-			bead: 0.7 + 0.5 * rand(),
-			ink: Math.min(1, f.a[seg] + 0.3)
+			len: 10 + 14 * rand(),
+			bead: 1.4 + 1.1 * rand(),
+			ink: Math.min(1, f.a[seg] + 0.45)
 		}));
 	});
 }
 
 /** How many spines show at learned strength `v` (0..1): a few from the first hover on. */
-export const spineCount = (v: number) => (v > 0 ? Math.min(CAP, 3 + Math.round(v * (CAP - 3))) : 0);
+export const spineCount = (v: number) => (v > 0 ? Math.min(CAP, 5 + Math.round(v * (CAP - 5))) : 0);
 
 /**
  * Draws each essay's first spineCount(learned[e]) spines on their segments' current
@@ -100,15 +100,17 @@ export function drawSpines(
 ) {
 	ctx.globalCompositeOperation = 'darken';
 	ctx.lineCap = 'round';
-	ctx.lineWidth = Math.max(0.7, 0.6 * k);
+	ctx.lineWidth = Math.max(1.0, 1.05 * k);
 	const top = colors.length - 1;
 	sites.forEach((list, e) => {
 		const n = Math.min(list.length, spineCount(learned[e]));
-		while (born[e].length < n) born[e].push(now);
+		let added = 0;
+		while (born[e].length < n) born[e].push(now + added++ * 55);
 		for (let i = 0; i < n; i++) {
 			const s = list[i];
 			if (!show(s.seg)) continue;
-			const g = instant ? 1 : Math.min(1, (now - born[e][i]) / SPROUT_MS);
+			const g = instant ? 1 : Math.min(1, Math.max(0, (now - born[e][i]) / SPROUT_MS));
+			if (g <= 0) continue;
 			const grown = g * (2 - g);
 			const a = 2 * s.seg;
 			const dx = xy[a + 2] - xy[a],
