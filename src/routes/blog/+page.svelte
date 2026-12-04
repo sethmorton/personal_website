@@ -1,6 +1,7 @@
 <script lang="ts">
 	import SEO from '$lib/blog/components/SEO.svelte';
 	import ContentLink from '$lib/components/ContentLink.svelte';
+	import MarginDendrite from '$lib/blog/components/MarginDendrite.svelte';
 	import { draftBlogPosts, publishedBlogPosts } from '$lib/blog/posts';
 
 	const sortedPosts = [...publishedBlogPosts].sort(
@@ -15,6 +16,8 @@
 	twitterCard="summary_large_image"
 />
 
+<!-- Outside main: its entrance transform would make the fixed canvas scroll with it. -->
+<MarginDendrite key="writing" beside=".site-page" grow="arrival" />
 <main class="site-page reveal">
 	<nav class="page-nav" aria-label="Back"><a class="text-link" href="/">← Home</a></nav>
 	<header class="page-header">

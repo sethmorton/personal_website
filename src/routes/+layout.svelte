@@ -3,6 +3,8 @@
 	import { browser } from '$app/environment';
 	import { beforeNavigate, afterNavigate, onNavigate } from '$app/navigation';
 	import { PUBLIC_POSTHOG_KEY } from '$env/static/public';
+	import { onMount } from 'svelte';
+	import { paperTone } from '$lib/lab/living';
 
 	let { children } = $props();
 
@@ -44,6 +46,18 @@
 		beforeNavigate(() => capture('$pageleave'));
 		afterNavigate(() => capture('$pageview'));
 	}
+
+	// The paper warms and cools with the time of day, on every page (theme.css holds the default).
+	onMount(() => {
+		const root = document.documentElement;
+		const tone = () => root.style.setProperty('--paper', paperTone(new Date()));
+		tone();
+		const timer = setInterval(tone, 15 * 60e3);
+		return () => {
+			clearInterval(timer);
+			root.style.removeProperty('--paper');
+		};
+	});
 
 	// Crossfade between pages via the View Transitions API (no-op where unsupported).
 	onNavigate((navigation) => {

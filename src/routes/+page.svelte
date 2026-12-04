@@ -2,7 +2,6 @@
 	import { onMount } from 'svelte';
 	import SEO from '$lib/blog/components/SEO.svelte';
 	import Bio from '$lib/lab/Bio.svelte';
-	import Cursor from '$lib/lab/Cursor.svelte';
 	import { selectedWriting, socialLinks } from '$lib/data/writing';
 	import { mountInk } from '$lib/lab/inkNeurons';
 
@@ -84,7 +83,6 @@
 		</section>
 	</div>
 </main>
-<Cursor />
 
 <style>
 	.home {
@@ -92,8 +90,6 @@
 		height: 100svh;
 		overflow: hidden;
 		color: var(--ink);
-		/* A small uneven stroke, not a glow or a shadow. Shared by every link. */
-		--pen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='7' viewBox='0 0 160 7' preserveAspectRatio='none'%3E%3Cpath d='M1 5 Q46 2 83 4 T159 3' fill='none' stroke='%2328617a' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
 	}
 	.ink {
 		position: absolute;
@@ -189,24 +185,21 @@
 	}
 	.bio :global(a),
 	.pen-link {
-		background: var(--pen) no-repeat left bottom / 30% 5px;
-		padding-bottom: 4px;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.22em;
+		text-decoration-color: color-mix(in srgb, var(--blue) 42%, transparent);
 		font-variation-settings:
 			'wght' 400,
 			'opsz' 16;
 		transition:
-			background-size 180ms ease-out,
+			text-decoration-color 180ms ease-out,
 			font-variation-settings 180ms ease-out;
-		-webkit-box-decoration-break: clone;
-		box-decoration-break: clone;
-	}
-	.bio :global(a) {
-		background-size: 100% 4px;
 	}
 	.bio :global(a:is(:hover, :focus-visible, :active)),
 	footer a:is(:hover, :focus-visible, :active) .pen-link,
 	.writing-heading a:is(:hover, :focus-visible, :active) .pen-link {
-		background-size: 100% 6px;
+		text-decoration-color: var(--blue);
 		font-variation-settings:
 			'wght' 450,
 			'opsz' 18;
@@ -276,13 +269,14 @@
 		letter-spacing: -0.035em;
 		color: color-mix(in srgb, var(--ink) calc(var(--lit, 0) * 100%), var(--blue));
 	}
-	/* This ring surrounds the existing canvas terminal, centered exactly 20px left. */
+	/* This ring surrounds the existing canvas terminal, centered exactly 20px left and level
+	   with the middle of the title's first line (half its 1.25 line-height; see inkNeurons). */
 	.essay-title::before {
 		content: '';
 		position: absolute;
 		box-sizing: border-box;
 		left: -27px;
-		top: calc(50% - 7px);
+		top: calc(0.625em - 7px);
 		width: 14px;
 		height: 14px;
 		border: 1px solid var(--blue);

@@ -1,9 +1,24 @@
 // Paints the static ink plate off the main thread. It fetches and decodes the trace once,
-// sends the per-point attributes the signal overlay needs, and for every layout warps each
-// point once (thin-plate spline), draws the plate into an OffscreenCanvas and hands back
-// the bitmap plus the warped points.
+// sends the per-point attributes the overlay needs, and for every layout warps each point
+// once (thin-plate spline), draws the plate into an OffscreenCanvas and hands back the
+// bitmap plus the warped points.
 
-import { decode, draw, rigidTps, type Packed, type Trace, type Warp } from './ink';
+import {
+	clearPaper,
+	decode,
+	dotPieces,
+	fillDots,
+	flatten,
+	inkColors,
+	pieces,
+	rigidTps,
+	strokePieces,
+	swayWeights,
+	type Flat,
+	type Packed,
+	type Trace,
+	type Warp
+} from './ink';
 
 /** Warp in plate px: a rigid-cell TPS (desktop) or a plain crop window scaled by k (phones). */
 export type PlateWarp =
@@ -26,21 +41,23 @@ export type PlateRequest =
 			halo: number[][];
 			/** Width multiplier per main-cell terminal 0..4 and 5 (other fibres). */
 			boost: number[];
+			/** Leave out everything that sways: the overlay draws it, moving. */
+			sway: boolean;
+			/** Draw the five essay dots (phones leave them out: the essays sit below the figure). */
+			terminals: boolean;
 	  };
-/** Flattened per-point attributes; `start[s]` is stroke s's first point, `dots` is stride 7. */
-export type PlateMeta = {
+/**
+ * The flattened plate plus each essay dot (plate px) and its distance along the fibres from
+ * the soma, and how freely each point (`sway`) and dot (`dotSway`) may move.
+ */
+export type PlateMeta = Flat & {
 	type: 'meta';
 	W: number;
 	H: number;
-	pal: number[][];
 	plateDots: number[][];
-	start: Uint32Array;
-	w: Float32Array;
-	a: Float32Array;
-	c: Int8Array;
-	d: Int16Array;
-	b: Int8Array;
-	dots: Float32Array;
+	termD: number[];
+	sway: Float32Array;
+	dotSway: Float32Array;
 };
 export type PlatePainted = {
 	type: 'plate';
@@ -51,55 +68,32 @@ export type PlatePainted = {
 };
 
 let trace: Trace | undefined;
+let meta: PlateMeta | undefined;
+let colors: string[] = [];
 
 addEventListener('message', async (e: MessageEvent<PlateRequest>) => {
 	const m = e.data;
 	if (m.type === 'load') {
-		trace = decode((await (await fetch(m.url, { priority: 'low' })).json()) as Packed);
-		const t = trace;
-		const n = t.strokes.reduce((s, st) => s + st.w.length, 0);
-		const start = new Uint32Array(t.strokes.length + 1);
-		const w = new Float32Array(n),
-			a = new Float32Array(n),
-			c = new Int8Array(n),
-			d = new Int16Array(n),
-			b = new Int8Array(n);
-		let p = 0;
-		t.strokes.forEach((s, i) => {
-			start[i] = p;
-			w.set(s.w, p);
-			a.set(s.a, p);
-			c.set(s.c, p);
-			d.set(s.d, p);
-			b.set(s.b, p);
-			p += s.w.length;
-		});
-		start[t.strokes.length] = p;
-		const meta: PlateMeta = {
+		const t = (trace = decode((await (await fetch(m.url, { priority: 'low' })).json()) as Packed));
+		const plateDots = t.terminals.map(([x, y]) => [x * t.W, y * t.H]);
+		const sway = swayWeights(t, plateDots);
+		colors = inkColors(t.pal);
+		meta = {
 			type: 'meta',
 			W: t.W,
 			H: t.H,
-			pal: t.pal,
-			// Each terminal's pulse paths end on its axon dot.
-			plateDots: t.branches.map((paths) => [
-				paths[0][paths[0].length - 2] * t.W,
-				paths[0][paths[0].length - 1] * t.H
-			]),
-			start,
-			w,
-			a,
-			c,
-			d,
-			b,
-			dots: Float32Array.from(t.dots.flat())
+			plateDots,
+			termD: t.terminals.map(([, , d]) => d),
+			...flatten(t),
+			sway: sway.pts,
+			dotSway: sway.dots
 		};
-		postMessage(meta, {
-			transfer: [start.buffer, w.buffer, a.buffer, c.buffer, d.buffer, b.buffer, meta.dots.buffer]
-		});
+		postMessage(meta);
 		return;
 	}
-	const t = trace;
-	if (!t) return;
+	const t = trace,
+		f = meta;
+	if (!t || !f) return;
 	const { warp, k } = m;
 	const map: Warp =
 		'src' in warp
@@ -119,24 +113,16 @@ addEventListener('message', async (e: MessageEvent<PlateRequest>) => {
 	const canvas = new OffscreenCanvas(Math.round(m.w * m.dpr), Math.round(m.h * m.dpr));
 	const g = canvas.getContext('2d')!;
 	g.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
-	draw(g, t, xy, dotXY, k, m.boost);
-	g.globalCompositeOperation = 'destination-out';
-	if (m.feather > 0)
-		for (const [from, to] of [
-			[0, m.feather],
-			[m.h, m.h - m.feather]
-		]) {
-			const grad = g.createLinearGradient(0, from, 0, to);
-			grad.addColorStop(0, 'rgba(0,0,0,1)');
-			grad.addColorStop(1, 'rgba(0,0,0,0)');
-			g.fillStyle = grad;
-			g.fillRect(0, Math.min(from, to), m.w, m.feather);
-		}
-	// Soft paper halo under every line of text: five growing rects at low alpha stack into a
-	// feathered edge (canvas `filter` blur is not in Safari).
-	g.fillStyle = 'rgba(0,0,0,0.4)';
-	for (const [x, y, rw, rh] of m.halo)
-		for (let e = 0; e < 5; e++) g.fillRect(x - 2 - e * 3, y - e * 2, rw + 4 + e * 6, rh + e * 4);
+	g.globalCompositeOperation = 'darken';
+	strokePieces(
+		g,
+		colors,
+		pieces(f, k, m.boost, (i) => !m.sway || f.sway[i] === 0),
+		xy
+	);
+	const still = (j: number) => (!m.sway || f.dotSway[j] === 0) && (m.terminals || f.term[j] < 0);
+	fillDots(g, colors, dotPieces(f, still), f.dots, dotXY, k);
+	clearPaper(g, m.w, m.h, m.halo, m.feather);
 	const bitmap = canvas.transferToImageBitmap();
 	const done: PlatePainted = { type: 'plate', id: m.id, bitmap, xy, dotXY };
 	postMessage(done, { transfer: [bitmap, xy.buffer, dotXY.buffer] });

@@ -3,6 +3,7 @@
 	import katex from 'katex';
 	import { ANIMS } from '$lib/blog/anim';
 	import VariantFigure from '$lib/blog/anim/VariantFigure.svelte';
+	import BlogToc from '$lib/blog/components/BlogToc.svelte';
 	import HeroHiss from '$lib/blog/components/HeroHiss.svelte';
 	let {
 		publishDate,
@@ -176,6 +177,7 @@
 </svelte:head>
 
 <div class="post-shell">
+	<BlogToc />
 	<div class="post-nav page-nav">
 		<button class="text-link" onclick={() => onClose()}> Back </button>
 	</div>

@@ -4,7 +4,7 @@
 /* Phones: the figure is a fixed crop of the plate, so a pre-rendered copy
    (static/ink/phone-figure.webp) appears with the HTML until the live canvas paints. It is
    dropped then: left under the transparent canvas, its upscaled lossy pixels blur every line.
-   Regenerate it whenever the trace or PHONE_CROP changes. */
+   scripts/build-cajal-trace.py regenerates it with the trace; rerun it if PHONE_CROP changes. */
 @media (max-width: 760px) {
 	canvas.ink:first-of-type {
 		background: var(--paper);
@@ -29,4 +29,11 @@
 	canvas.ink {
 		transition: none;
 	}
+}
+
+/* Both canvases composite like ink: on the page's paper (whose tone follows the time of day)
+   nothing drawn can come out lighter than the paper, and where an overlay fibre crosses a
+   still one the darker shows, as with 'darken' inside one canvas. */
+canvas.ink {
+	mix-blend-mode: darken;
 }
