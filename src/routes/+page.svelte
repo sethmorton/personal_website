@@ -337,7 +337,7 @@
 			align-content: start;
 			height: auto;
 			min-height: 100svh;
-			padding: 32px 0 56px;
+			padding: 24px 0 48px;
 		}
 		.content {
 			display: contents;
@@ -345,14 +345,18 @@
 		.ink {
 			grid-area: art;
 			position: relative;
+			width: 100%;
+			max-width: 440px;
 			height: auto;
-			aspect-ratio: 1 / 0.7233;
+			margin: -12px auto 6px;
+			aspect-ratio: 1 / 0.62;
 		}
 		.intro,
 		.writing {
 			position: static;
-			width: auto;
-			margin: 0 24px;
+			width: calc(100% - 40px);
+			max-width: 560px;
+			margin: 0 auto;
 		}
 		.intro {
 			grid-area: intro;
@@ -362,49 +366,49 @@
 		}
 		header {
 			align-items: flex-end;
-			gap: 18px;
-			margin-bottom: 26px;
+			gap: 14px;
+			margin-bottom: 18px;
 		}
 		h1 {
-			font-size: clamp(40px, 12.5vw, 64px);
+			font-size: clamp(36px, 11.5vw, 56px);
 		}
 		.portrait {
-			margin-bottom: 4px;
+			margin-bottom: 3px;
 		}
 		.bio {
 			font-size: 16px;
 		}
 		footer {
-			margin-top: 10px;
-			gap: 30px;
+			margin-top: 8px;
+			gap: 28px;
 		}
 		footer a {
 			min-height: 44px;
 		}
 		.writing-heading {
-			margin-bottom: 28px;
+			margin-bottom: 20px;
 		}
 		.writing-heading a {
-			min-height: 36px;
+			min-height: 44px;
 		}
 		h2 {
 			font-size: 16px;
 		}
 		ul {
-			gap: 32px;
+			gap: 24px;
 		}
 		li a {
 			padding-left: 0;
 			margin-left: 0;
 		}
 		.essay-title {
-			font-size: 22px;
+			font-size: 21px;
 		}
 		.essay-title::before {
 			display: none;
 		}
 		.essay-description {
-			font-size: 13px;
+			font-size: 13.5px;
 		}
 	}
 </style>

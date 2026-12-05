@@ -162,9 +162,15 @@ export function mountInk({
 			// Phones: the soma and its branches as a figure in the gap above the essay list. CSS
 			// places and sizes the canvas (so nothing shifts when the art arrives); fit the crop to it.
 			top = base.getBoundingClientRect().top - box.top;
-			k = w / ((PHONE_CROP.x1 - PHONE_CROP.x0) * W);
+			w = base.clientWidth;
 			h = base.clientHeight;
-			warp = { x0: PHONE_CROP.x0 * W, y0: PHONE_CROP.y0 * H };
+			const cw = (PHONE_CROP.x1 - PHONE_CROP.x0) * W;
+			const ch = (PHONE_CROP.y1 - PHONE_CROP.y0) * H;
+			k = Math.min(w / cw, h / ch);
+			warp = {
+				x0: PHONE_CROP.x0 * W - (w / k - cw) / 2,
+				y0: PHONE_CROP.y0 * H - (h / k - ch) / 2
+			};
 		} else {
 			top = 0;
 			h = home.clientHeight;
