@@ -4,8 +4,5 @@
 	philosophy at Tufts, then dropped out to <a href="/built">build</a> in SF’s biotech scene. My dream
 	is to experience exoplanets and to be part of answering some of life’s biggest questions.
 </p>
-<p>
-	I’m currently working on the next era of AI with
-	<a href="https://extropic.ai" target="_blank" rel="noopener noreferrer">thermodynamic chips</a>.
-</p>
+<p>I’m currently working on a unified theory of discovery.</p>
 <p>I write about my experiences and thoughts on my <a href="/blog">blog</a>.</p>
