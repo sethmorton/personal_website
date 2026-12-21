@@ -25,11 +25,11 @@
 			</p>
 			<ul>
 				<li>
-					<strong>What do I give a shit about?</strong> Which qualities, outcomes, and judgments
+					<strong>What do I care about?</strong> Which qualities, outcomes, and judgments
 					actually matter to me?
 				</li>
 				<li>
-					<strong>Whose opinion do I give a shit about, and on what?</strong> Whose judgment do I
+					<strong>Whose opinion do I care about, and on what?</strong> Whose judgment do I
 					respect in each of those domains?
 				</li>
 			</ul>
@@ -66,11 +66,14 @@
 
 		<article id="strong-opinions">
 			<p>
-				I live by the motto "Strong Opinions loosely held." If you ask someone if they are stubborn
-				and don't accept other opinions, 9/10 times they will say they are open-minded. However, few
-				people are truly open-minded in practice. I strive to develop convictions strong enough to
-				act on, defend, and build my life around, while remaining willing to abandon them the moment
-				I have sufficient reason to believe I’m wrong.
+				I live by the motto "Strong opinions, loosely held." If you ask people whether they're
+				open-minded, almost everyone will say yes. One of the things I find particularly beautiful
+				about the Scientific Revolution is the extent to which we've been able to derive progress
+				from admitting our ignorance, actively trying to prove ourselves wrong, and engaging in
+				<a href="https://aeon.co/essays/science-needs-disagreement-what-makes-some-disagreement-useless">valuable disagreements</a>.<br />
+				I strive to develop convictions strong enough to act on, defend, and build my life around,
+				while remaining willing to abandon them the moment I have sufficient reason to believe I’m
+				wrong.
 			</p>
 		</article>
 	</div>
