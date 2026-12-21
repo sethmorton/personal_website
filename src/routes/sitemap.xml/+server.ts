@@ -6,6 +6,8 @@ import { publishedBlogPosts } from '$lib/blog/posts';
 const newest = publishedBlogPosts.map((p) => p.date).sort().at(-1);
 const routes: Array<[string, string | undefined]> = [
 	['/', undefined],
+ 	['/philosophy', undefined],
+ 	['/insights', undefined],
 	['/about', undefined],
 	['/built', undefined],
 	['/blog', newest],

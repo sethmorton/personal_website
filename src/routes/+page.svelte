@@ -50,11 +50,51 @@
 				<h1 id="name" data-text>Seth Morton</h1>
 			</header>
 			<div class="bio" data-text><Bio /></div>
-			<footer data-text>
+ 			<nav aria-label="Personal writing" data-text>
+ 				<a href="/philosophy"><span class="pen-link">Philosophy &amp; mission</span></a>
+ 				<a href="/insights"><span class="pen-link">Insights</span></a>
+ 			</nav>
+			<footer data-text aria-label="Social links">
 				{#each socialLinks as link}
-					<a href={link.href} target="_blank" rel="noopener noreferrer"
-						><span class="pen-link">{link.label}</span></a
+					<a
+						href={link.href}
+						target="_blank"
+						rel="noopener noreferrer"
+						aria-label={link.label}
+						title={link.label}
+						class="social-icon"
 					>
+						{#if link.label === 'Twitter'}
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path
+									fill="currentColor"
+									d="M17.53 3H20.8l-7.14 8.16L22 21h-6.56l-5.14-6.72L4.42 21H1.14l7.64-8.73L.8 3h6.72l4.64 6.13L17.53 3Zm-1.15 16.17h1.81L6.55 4.74H4.61l11.77 14.43Z"
+								/>
+							</svg>
+						{:else if link.label === 'LinkedIn'}
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.65"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									d="M4.5 3.75h15a.75.75 0 0 1 .75.75v15a.75.75 0 0 1-.75.75h-15a.75.75 0 0 1-.75-.75v-15a.75.75 0 0 1 .75-.75ZM8 10.5v6M8 7.5v.01M12 16.5v-6m0 2.1c.55-1.3 1.75-2.1 3.05-2.1 1.7 0 2.7 1.15 2.7 3.1v2.9"
+								/>
+							</svg>
+						{:else}
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.65"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									d="M3.75 6.5h16.5a.75.75 0 0 1 .75.75v9.5a.75.75 0 0 1-.75.75H3.75a.75.75 0 0 1-.75-.75v-9.5a.75.75 0 0 1 .75-.75Zm.5.6 7.75 5.65 7.75-5.65"
+								/>
+							</svg>
+						{/if}
+					</a>
 				{/each}
 			</footer>
 		</section>
@@ -88,6 +128,7 @@
 	.home {
 		position: relative;
 		height: 100svh;
+ 		min-height: 580px;
 		overflow: hidden;
 		color: var(--ink);
 	}
@@ -101,7 +142,7 @@
 	.content {
 		position: relative;
 		height: 100%;
-		max-width: 160svh;
+ 		max-width: max(928px, 160svh);
 		margin: 0 auto;
 		container-type: inline-size;
 	}
@@ -196,24 +237,64 @@
 			text-decoration-color 180ms ease-out,
 			font-variation-settings 180ms ease-out;
 	}
-	.bio :global(a:is(:hover, :focus-visible, :active)),
-	footer a:is(:hover, :focus-visible, :active) .pen-link,
-	.writing-heading a:is(:hover, :focus-visible, :active) .pen-link {
+ 	.bio :global(a:is(:hover, :focus-visible, :active)),
+ 	a:is(:hover, :focus-visible, :active) .pen-link {
 		text-decoration-color: var(--blue);
 		font-variation-settings:
 			'wght' 450,
 			'opsz' 18;
 	}
-	footer {
-		display: flex;
-		gap: 1.65em;
-		margin-top: clamp(10px, 0.75cqw, 28px);
-		font: 400 clamp(16px, 1.18cqw, 44px) / 1.5 var(--font-body);
+ 	nav,
+ 	footer {
+ 		display: flex;
+ 		flex-wrap: wrap;
+ 		align-items: center;
+ 		column-gap: 1.5em;
+ 		width: fit-content;
+ 	}
+	nav {
+		margin-top: 0.85em;
+		font: 400 clamp(16px, 1.3cqw, 48px) / 1.5 var(--font-body);
+		letter-spacing: -0.025em;
 	}
+	nav .pen-link {
+		text-decoration-color: transparent;
+		font-variation-settings:
+			'wght' 500,
+			'opsz' 24;
+	}
+	nav a:is(:hover, :focus-visible, :active) .pen-link {
+		text-decoration-color: var(--blue);
+		font-variation-settings:
+			'wght' 550,
+			'opsz' 24;
+	}
+	footer {
+		margin-top: 0.35em;
+		column-gap: 1.05em;
+	}
+	nav a,
 	footer a {
 		display: inline-flex;
 		align-items: center;
 		min-height: 36px;
+	}
+	.social-icon {
+		color: var(--muted);
+		text-decoration: none;
+		padding: 6px 2px;
+		transition:
+			color 180ms ease-out,
+			transform 180ms ease-out;
+	}
+	.social-icon svg {
+		width: clamp(16px, 1.25cqw, 34px);
+		height: clamp(16px, 1.25cqw, 34px);
+		display: block;
+	}
+	.social-icon:is(:hover, :focus-visible, :active) {
+		color: var(--blue);
+		transform: translateY(-1px);
 	}
 	.writing {
 		position: absolute;
@@ -320,6 +401,38 @@
 			margin-bottom: 20px;
 		}
 	}
+ 	@media (min-width: 761px) and (max-width: 980px),
+ 		(min-width: 761px) and (max-height: 690px) {
+ 		.intro,
+ 		.writing {
+ 			top: 5%;
+ 			width: 36%;
+ 		}
+ 		.writing {
+ 			left: 59%;
+ 			bottom: 5%;
+ 		}
+ 		header {
+ 			margin-bottom: 16px;
+ 		}
+ 		h1 {
+ 			font-size: clamp(36px, 4.7cqw, 48px);
+ 		}
+ 		.bio {
+ 			font-size: 14px;
+ 			line-height: 1.45;
+ 		}
+ 		.bio :global(p + p) {
+ 			margin-top: 0.7em;
+ 		}
+ 		.essay-title {
+ 			font-size: 17px;
+ 		}
+ 		.essay-description {
+ 			margin-top: 0.35em;
+ 			line-height: 1.35;
+ 		}
+ 	}
 	@media (prefers-reduced-motion: reduce) {
 		.home :global(a),
 		.pen-link,
@@ -346,7 +459,7 @@
 			grid-area: art;
 			position: relative;
 			width: 100%;
-			max-width: 440px;
+ 			max-width: clamp(150px, 110svh - 560px, 440px);
 			height: auto;
 			margin: -12px auto 6px;
 			aspect-ratio: 1 / 0.62;
@@ -378,11 +491,16 @@
 		.bio {
 			font-size: 16px;
 		}
-		footer {
-			margin-top: 8px;
-			gap: 28px;
-		}
-		footer a {
+ 		nav {
+ 			font-size: 17px;
+ 			padding-bottom: 0;
+ 		}
+ 		footer {
+ 			margin-top: 0;
+ 			font-size: 14px;
+ 		}
+ 		nav a,
+ 		footer a {
 			min-height: 44px;
 		}
 		.writing-heading {
@@ -411,4 +529,19 @@
 			font-size: 13.5px;
 		}
 	}
+ 	@media (max-width: 760px) and (max-height: 740px) {
+ 		.home {
+ 			padding-top: 14px;
+ 		}
+ 		.bio {
+ 			font-size: 15px;
+ 			line-height: 1.45;
+ 		}
+ 		.bio :global(p + p) {
+ 			margin-top: 0.6em;
+ 		}
+ 		nav {
+ 			margin-top: 0.3em;
+ 		}
+ 	}
 </style>

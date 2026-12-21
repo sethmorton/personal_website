@@ -1,0 +1,232 @@
+/* Prose can come from blog Markdown or from an authored Svelte page. */
+.blog-prose {
+	color: var(--ink);
+	font-family: var(--font-body);
+	font-size: var(--text-body);
+	line-height: 1.62;
+	font-weight: 400;
+	font-kerning: normal;
+	font-optical-sizing: auto;
+}
+
+.blog-prose :is(h1, h2, h3) {
+	color: var(--ink);
+	font-family: var(--font-display);
+	font-weight: 400;
+	line-height: 1.15;
+	letter-spacing: -0.005em;
+	text-wrap: balance;
+}
+
+.blog-prose h1 {
+	margin: 0 0 2rem;
+	font-size: clamp(1.9rem, 4.4vw, 2.5rem);
+}
+
+.blog-prose h2 {
+	margin: 4rem 0 1.35rem;
+	font-size: clamp(1.4rem, 2.6vw, 1.65rem);
+}
+
+.blog-prose h3 {
+	margin: 3rem 0 1rem;
+	font-size: 1.2rem;
+}
+
+.blog-prose :is(p, ul, ol, blockquote, pre) {
+	margin: 0 0 1.75rem;
+}
+
+.blog-prose strong {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+.blog-prose a {
+	color: var(--blue);
+	text-decoration: underline;
+	text-decoration-thickness: 0.08em;
+	text-underline-offset: 0.14em;
+	transition:
+		color var(--motion-fast) ease,
+		text-decoration-color var(--motion-fast) ease;
+	overflow-wrap: anywhere;
+	text-decoration-color: color-mix(in srgb, var(--blue) 45%, transparent);
+}
+
+.blog-prose a:hover {
+	color: var(--accent-hover);
+	text-decoration-color: currentColor;
+}
+
+.blog-prose hr {
+	margin: 2.75rem 0;
+	border: 0;
+	border-top: 1px solid var(--rule);
+}
+
+.blog-prose blockquote {
+	padding-left: 1.25rem;
+	border-left: 2px solid var(--rule);
+	color: var(--muted);
+	font-style: normal;
+	font-weight: 400;
+}
+
+.blog-prose :is(ul, ol) {
+	padding-left: 1.4rem;
+}
+
+.blog-prose ul {
+	list-style-type: disc;
+}
+
+.blog-prose ol {
+	list-style-type: decimal;
+}
+
+.blog-prose li + li {
+	margin-top: 0.75rem;
+}
+
+.blog-prose img {
+	display: block;
+	width: 100%;
+	margin: 2.25rem 0;
+	border-radius: 0.25rem;
+}
+
+.blog-prose pre {
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+.blog-prose code {
+	font-family: var(--font-code);
+	font-size: 0.88em;
+}
+
+.blog-prose .sn-toggle {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.blog-prose .sn-dot {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.3em;
+	height: 1.3em;
+	margin: 0 0.18em;
+	vertical-align: 0.25em;
+	border-radius: 9999px;
+	background: var(--blue);
+	color: var(--paper);
+	font-family: var(--font-code);
+	font-size: 0.68em;
+	font-weight: 600;
+	line-height: 1;
+	cursor: pointer;
+	user-select: none;
+	transition:
+		background var(--motion-fast) ease,
+		transform var(--motion-fast) ease;
+}
+
+.blog-prose .sn-dot::after {
+	content: '';
+	position: absolute;
+	inset: -5px;
+}
+
+.blog-prose .sn-dot:hover,
+.blog-prose .sn-toggle:checked + .sn-dot {
+	background: var(--accent-hover);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.blog-prose .sn-dot:hover {
+		transform: scale(1.12);
+	}
+}
+
+.blog-prose .sn-toggle:focus-visible + .sn-dot {
+	outline: 2px solid var(--blue);
+	outline-offset: 3px;
+}
+
+.blog-prose .sn-gray .sn-dot {
+	background: var(--muted);
+}
+
+.blog-prose .sn-gray .sn-dot:hover,
+.blog-prose .sn-gray .sn-toggle:checked + .sn-dot {
+	background: var(--ink);
+}
+
+.blog-prose .sn-body {
+	display: none;
+	margin: 0.85em 0;
+	padding: 0.8em 1.05em;
+	background: var(--accent-soft);
+	border-left: 2px solid var(--blue);
+	border-radius: 0.25rem;
+	color: var(--muted);
+	font-size: 0.92em;
+	line-height: 1.58;
+}
+
+.blog-prose .sn-toggle:checked ~ .sn-body {
+	display: block;
+}
+
+.blog-prose .sn-gray .sn-body {
+	border-left-color: var(--rule);
+}
+
+@media (max-width: 640px) {
+	.blog-prose {
+		font-size: 1.02rem;
+		line-height: 1.66;
+	}
+
+	.blog-prose h1 {
+		margin-bottom: 1.5rem;
+	}
+
+	.blog-prose :is(p, ul, ol, blockquote, pre) {
+		margin-bottom: 1.45rem;
+	}
+}
+
+/* The two undated personal pages use the article measure without the blog hero. */
+.site-page.manuscript {
+	--font-display: var(--font-body);
+	--font-ui: var(--font-code);
+	max-width: var(--reading-width);
+	padding-bottom: 6rem;
+}
+
+.manuscript .page-title {
+	font-size: clamp(2rem, 5vw, 3rem);
+	line-height: 1.18;
+}
+
+.manuscript :is(.page-nav, .page-footer) {
+	font-size: var(--text-meta);
+}
+
+.manuscript .page-footer {
+	margin-top: 3.5rem;
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--rule);
+}
+
+.manuscript [id] {
+	scroll-margin-top: var(--space-page);
+}
