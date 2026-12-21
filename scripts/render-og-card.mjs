@@ -90,8 +90,14 @@ async function setup(P) {
 	);
 	ink.fillDots(bg, colors, ink.dotPieces(f, all), f.dots, dotXY, K * WGT);
 	bg.fillStyle = colors[colors.length - 1];
-	bg.font = `500 ${62 * S}px Literata`;
-	bg.fillText('Seth Morton', 765 * S, 318 * S);
+	bg.font = `500 ${58 * S}px Literata`;
+	const nameX = 765 * S;
+	const safeRight = ((OUT_W + OUT_H * 4 / 3) / 2 - 32) * S;
+	for (const [line, baseline] of [['Seth', 302], ['Morton', 370]]) {
+		if (nameX + bg.measureText(line).actualBoundingBoxRight > safeRight)
+			throw new Error(`${line} exceeds the 4:3 share crop`);
+		bg.fillText(line, nameX, baseline * S);
+	}
 
 	// Calcium-transient fronts as on the homepage (inkNeurons.ts), periodic over P so the loop is seamless.
 	const RISE = 60,
