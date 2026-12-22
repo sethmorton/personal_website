@@ -200,9 +200,9 @@
 <style>
 	.hiss {
 		position: absolute;
-		left: -45%;
+		left: max(-45%, 50% - 50vw);
 		top: -56px;
-		width: 190%;
+		width: min(190%, 100vw);
 		height: calc(100% + 112px);
 		pointer-events: none;
 		/* Soft elliptical sky so the field never shows a rectangular edge. */

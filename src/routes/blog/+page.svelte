@@ -22,7 +22,7 @@
 	</header>
 	<ul class="entry-list">
 		{#each sortedPosts as post}
-			<li>
+			<li class="illustrated-entry" style:--plate="url('/blog/{post.slug}.thumb.webp')">
 				<ContentLink href={`/blog/${post.slug}`} title={post.title} date={post.date} heading="h2" />
 			</li>
 		{/each}

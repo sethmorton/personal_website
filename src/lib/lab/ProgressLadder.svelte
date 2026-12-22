@@ -89,7 +89,7 @@
 
 	<ol class="stages-list">
 		{#each rungs as rung (rung.num)}
-			<li><strong>{rung.label}</strong> — {rung.note}</li>
+			<li class:accent={rung.accent}><strong>{rung.label}</strong> {rung.note}</li>
 		{/each}
 	</ol>
 </figure>
@@ -143,9 +143,6 @@
 		font-style: italic;
 		fill: var(--muted);
 	}
-	li::marker {
-		color: var(--blue);
-	}
 	@media (width > 560px) {
 		.stages-list {
 			position: absolute;
@@ -159,6 +156,44 @@
 	@media (width <= 560px) {
 		.ladder-svg {
 			display: none;
+		}
+		.ladder-plate .stages-list {
+			display: flex;
+			flex-direction: column-reverse;
+			gap: 1.5rem;
+			list-style: none;
+			margin: 0 0 0 2rem;
+			padding: 0.8rem 0;
+			border-inline: 1px solid var(--rule);
+			text-align: center;
+			text-wrap: balance;
+		}
+		.stages-list li {
+			position: relative;
+			margin: 0;
+			padding-inline: 0.8rem;
+			color: var(--muted);
+			font-size: 0.91rem;
+			line-height: 1.45;
+		}
+		.stages-list strong {
+			display: block;
+			margin: 0 -0.8rem 0.45rem;
+			padding-bottom: 0.35rem;
+			border-bottom: 1.5px solid currentColor;
+			font-size: 1.16rem;
+			font-weight: 500;
+		}
+		.stages-list li::before {
+			content: counter(list-item, decimal-leading-zero);
+			position: absolute;
+			right: calc(100% + 0.75rem);
+			top: 1.6rem;
+			font: 400 0.75rem / 1 var(--font-code);
+		}
+		.accent strong,
+		.accent::before {
+			color: var(--blue);
 		}
 	}
 </style>

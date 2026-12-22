@@ -43,7 +43,7 @@ const FRAME = Array.from({ length: 8 }, (_, i) => i / 8).flatMap((f) => [
 	[1 - f, 1],
 	[0, 1 - f]
 ]);
-// Phones show this window of the plate (fractions) as a figure between the bio and essays.
+// The phone masthead fits the name into the upper left of this plate window.
 const PHONE_CROP = { x0: 0, x1: 0.64, y0: 0.12, y1: 0.86 };
 const V_SIGNAL = 0.9; // plate px per ms: an essay's signal reaches the soma in under a second
 const V_IDLE = 0.45;
@@ -76,6 +76,10 @@ export function mountInk({
 	let reduce = motionQuery.matches;
 	const essays = [...home.querySelectorAll<HTMLElement>('[data-essay]')];
 	const octx = overlay.getContext('2d')!;
+	const [branches, pulses] = home.querySelectorAll<HTMLCanvasElement>('canvas.branches');
+	const branchScale = 0.6;
+	let branchPlate: PlatePainted | undefined;
+	let branchId = 0;
 	const worker = new Worker(new URL('./plate.worker.ts', import.meta.url), { type: 'module' });
 	let meta: PlateMeta | undefined;
 	let groups: FibreGroup[] = [];
@@ -100,8 +104,8 @@ export function mountInk({
 	// The plate on the base canvas leaves the swaying fibres to the overlay.
 	let baseSway = false;
 	const pointer = { x: 0, y: 0, t: -Infinity };
-	let onScreen = true,
-		phone = false;
+	const visiblePlates = new Set<Element>();
+	let phone = false;
 	let halo: number[][] = [];
 	let paintId = 0,
 		w = 0,
@@ -140,7 +144,9 @@ export function mountInk({
 	})();
 	const boost = () => [...learned.map((v) => 1 + 0.45 * v), 1];
 	const post = (m: PlateRequest) => worker.postMessage(m);
-	const paint = () => lastPaint && post({ ...lastPaint, id: ++paintId, boost: boost() });
+	const paint = () => lastPaint && post({
+		...lastPaint, id: ++paintId, boost: phone ? boost().map((v) => v * 1.3) : boost()
+	});
 	const strengthen = (i: number, amount: number) => {
 		learned[i] = Math.min(1, learned[i] + amount);
 		localStorage.setItem(STORE, JSON.stringify({ w: learned, t: Date.now() }));
@@ -156,12 +162,15 @@ export function mountInk({
 		w = home.clientWidth;
 		phone = phoneQuery.matches;
 		const box = home.getBoundingClientRect();
-		const intro = home.querySelector('[data-intro]')!.getBoundingClientRect();
-		let warp: PlateWarp, top: number;
+		const targets = (origin: DOMRect) => essays.map((el) => {
+			const title = el.querySelector<HTMLElement>('[data-title]')!;
+			const r = title.getBoundingClientRect();
+			const line = parseFloat(getComputedStyle(title).lineHeight);
+			return [r.left - origin.left - 20, r.top + line / 2 - origin.top] as Pt;
+		});
+		let warp: PlateWarp;
+		const boxOrigin = phone ? base.getBoundingClientRect() : box;
 		if (phone) {
-			// Phones: the soma and its branches as a figure in the gap above the essay list. CSS
-			// places and sizes the canvas (so nothing shifts when the art arrives); fit the crop to it.
-			top = base.getBoundingClientRect().top - box.top;
 			w = base.clientWidth;
 			h = base.clientHeight;
 			const cw = (PHONE_CROP.x1 - PHONE_CROP.x0) * W;
@@ -172,17 +181,10 @@ export function mountInk({
 				y0: PHONE_CROP.y0 * H - (h / k - ch) / 2
 			};
 		} else {
-			top = 0;
 			h = home.clientHeight;
-			// Each dot sits level with the middle of its title's first line (a wrapped title
-			// would otherwise put it in the gap between lines).
-			const targets = essays.map((el) => {
-				const title = el.querySelector<HTMLElement>('[data-title]')!;
-				const r = title.getBoundingClientRect();
-				const line = parseFloat(getComputedStyle(title).lineHeight);
-				return [r.left - box.left - 20, r.top + line / 2 - box.top] as Pt;
-			});
-			const dx = Math.min(...targets.map((d) => d[0]));
+			const intro = home.querySelector('[data-intro]')!.getBoundingClientRect();
+			const dots = targets(box);
+			const dx = Math.min(...dots.map((d) => d[0]));
 			const il = intro.left - box.left;
 			const soma: Pt = [
 				il + (dx - il) * 0.39,
@@ -212,7 +214,7 @@ export function mountInk({
 				],
 				dst: [
 					soma,
-					...targets,
+					...dots,
 					...FRAME.map(([fx, fy]) => [fx * w, fy * h]),
 					...zones.map(([, , x, y]) => [x, y])
 				],
@@ -224,9 +226,10 @@ export function mountInk({
 			const range = document.createRange();
 			range.selectNodeContents(el);
 			for (const r of range.getClientRects())
-				if (r.width > 0) halo.push([r.left - box.left, r.top - box.top - top, r.width, r.height]);
+				if (r.width > 0 && r.top < boxOrigin.bottom)
+					halo.push([r.left - boxOrigin.left, r.top - boxOrigin.top, r.width, r.height]);
 		}
-		feather = top ? 48 : 0;
+		feather = phone ? 48 : 0;
 		lastPaint = {
 			type: 'paint',
 			w,
@@ -240,6 +243,21 @@ export function mountInk({
 			terminals: !phone
 		};
 		paint();
+		branchPlate = undefined;
+		branchId = phone ? -paintId : 0;
+		if (phone) {
+			const rect = branches.getBoundingClientRect();
+			const dots = targets(rect);
+			post({
+				...lastPaint, id: branchId, w: rect.width, h: rect.height, k: branchScale,
+				terminals: true, sway: false, halo: [], feather: 0, boost: boost(),
+				warp: {
+					src: [...plateDots, ...plateDots.map(([x, y]) => [x - 210, y])],
+					dst: [...dots, ...dots.map(([, y]) => [0, y])],
+					cells: []
+				}
+			});
+		}
 	};
 
 	const onMeta = (m: PlateMeta) => {
@@ -258,6 +276,13 @@ export function mountInk({
 	worker.addEventListener('message', (e: MessageEvent<PlateMeta | PlatePainted>) => {
 		const m = e.data;
 		if (m.type === 'meta') return onMeta(m);
+		if (m.id === branchId) {
+			branches.width = pulses.width = m.bitmap.width;
+			branches.height = pulses.height = m.bitmap.height;
+			branches.getContext('bitmaprenderer')!.transferFromImageBitmap(m.bitmap);
+			branchPlate = m;
+			return;
+		}
 		if (m.id !== paintId) return m.bitmap.close(); // a newer layout is already on its way
 		// transferFromImageBitmap leaves the canvas size alone; match it so the plate stays 1:1.
 		base.width = overlay.width = m.bitmap.width;
@@ -283,7 +308,7 @@ export function mountInk({
 	});
 
 	/** Whether the art can be seen: on screen and in a visible tab. */
-	const visible = () => onScreen && !document.hidden;
+	const visible = () => visiblePlates.size > 0 && !document.hidden;
 
 	/** Starts the frame loop if idle; it stops itself once nothing is moving. */
 	const wake = () => {
@@ -453,6 +478,12 @@ export function mountInk({
 			reduce,
 			(seg) => m.d[seg] <= front
 		);
+		if (waves.length && branchPlate && visiblePlates.has(branches)) {
+			const ctx = pulses.getContext('2d')!;
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			ctx.clearRect(0, 0, pulses.width / dpr, pulses.height / dpr);
+			drawWaves(ctx, colors, m, groups, waves, now, branchScale, branchPlate.xy, branchPlate.dotXY, true);
+		}
 		if (waves.length)
 			waves = drawWaves(octx, colors, m, groups, waves, now, k, live, liveDots, !phone);
 		clearPaper(octx, w, h, halo, feather);
@@ -470,15 +501,25 @@ export function mountInk({
 	home.addEventListener('pointermove', stir, { passive: true });
 	const onVisibility = () => (visible() ? resume() : suspend());
 	document.addEventListener('visibilitychange', onVisibility);
-	const io = new IntersectionObserver(([e]) => {
-		onScreen = e.isIntersecting;
+	const io = new IntersectionObserver((entries) => {
+		for (const entry of entries) {
+			if (entry.isIntersecting) {
+				visiblePlates.add(entry.target);
+				if (entry.target === branches && !reduce && meta) {
+					clearTimeout(idle);
+					tick();
+				}
+			} else visiblePlates.delete(entry.target);
+		}
 		onVisibility();
 	});
 	io.observe(base);
+	io.observe(branches);
 	// Reduced motion switched on: everything stops and the plate is repainted whole; off: the
 	// swaying fibres move back to the overlay and the art comes alive again (on repaint).
 	const onMotion = () => {
 		reduce = motionQuery.matches;
+		if (branchPlate) pulses.width = branches.width;
 		cancel();
 		waves = [];
 		suspend();

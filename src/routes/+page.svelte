@@ -100,6 +100,8 @@
 		</section>
 
 		<section class="writing" aria-labelledby="writing-label">
+			<canvas class="branches" aria-hidden="true"></canvas>
+			<canvas class="branches" aria-hidden="true"></canvas>
 			<div class="writing-heading" data-text>
 				<h2 id="writing-label">Selected writing</h2>
 				<a href="/blog"
@@ -190,6 +192,9 @@
 	}
 	.portrait path {
 		vector-effect: non-scaling-stroke;
+	}
+	.branches {
+		display: none;
 	}
 	/* Name or portrait: the photo tips and springs, and a pen circles it. */
 	@media (hover: hover) {
@@ -442,106 +447,131 @@
 			transition: none;
 		}
 	}
-	/* The mobile canvases share an in-flow figure row, not a layer behind the copy. */
 	@media (max-width: 760px) {
 		.home {
 			display: grid;
-			grid-template-areas: 'intro' 'art' 'list';
+			grid-template-areas: 'intro' 'list';
+			grid-template-columns: minmax(0, 600px);
+			justify-content: center;
 			align-content: start;
 			height: auto;
 			min-height: 100svh;
-			padding: 24px 0 48px;
+			padding-bottom: 4rem;
 		}
 		.content {
 			display: contents;
 		}
 		.ink {
-			grid-area: art;
+			grid-area: intro;
 			position: relative;
-			width: 100%;
- 			max-width: clamp(150px, 110svh - 560px, 440px);
+			align-self: start;
 			height: auto;
-			margin: -12px auto 6px;
-			aspect-ratio: 1 / 0.62;
+			aspect-ratio: 390 / 282;
 		}
 		.intro,
 		.writing {
-			position: static;
-			width: calc(100% - 40px);
-			max-width: 560px;
-			margin: 0 auto;
+			position: relative;
+			inset: auto;
+			width: 100%;
+			padding-inline: var(--gutter);
 		}
 		.intro {
 			grid-area: intro;
-		}
-		.writing {
-			grid-area: list;
+			display: flex;
+			flex-direction: column;
 		}
 		header {
-			align-items: flex-end;
-			gap: 14px;
-			margin-bottom: 18px;
+			order: -2;
+			position: relative;
+			align-items: flex-start;
+			margin: 0;
+			min-height: min(72vw, 432px);
+			padding-top: min(7.5vw, 45px);
+			font-size: min(13.7vw, 82px);
 		}
 		h1 {
-			font-size: clamp(36px, 11.5vw, 56px);
+			width: min-content;
+			white-space: normal;
+			font: 450 1em / 0.99 var(--font-body);
+			letter-spacing: -0.055em;
 		}
 		.portrait {
-			margin-bottom: 3px;
+			position: absolute;
+			right: 0.16em;
+			top: 0.68em;
+			width: 0.82em;
+			height: 0.82em;
+			margin: 0;
+		}
+		nav {
+			order: -1;
+			margin: 0 0 1.1rem;
+			font-size: clamp(1rem, 4.7vw, 1.25rem);
+			column-gap: 1.4em;
 		}
 		.bio {
-			font-size: 16px;
+			font-size: var(--text-body);
+			line-height: 1.62;
+			text-wrap: pretty;
 		}
- 		nav {
- 			font-size: 17px;
- 			padding-bottom: 0;
- 		}
- 		footer {
- 			margin-top: 0;
- 			font-size: 14px;
- 		}
- 		nav a,
- 		footer a {
-			min-height: 44px;
+		footer {
+			margin: 0.75rem 0 0 -12px;
+			column-gap: 0.25rem;
 		}
-		.writing-heading {
-			margin-bottom: 20px;
-		}
+		nav a,
+		footer a,
 		.writing-heading a {
 			min-height: 44px;
 		}
+		.social-icon {
+			justify-content: center;
+			min-width: 44px;
+		}
+		.social-icon svg {
+			width: 20px;
+			height: 20px;
+		}
+		.writing {
+			grid-area: list;
+			margin-top: 2.5rem;
+			--branch-width: clamp(80px, 24vw, 136px);
+		}
+		.branches {
+			display: block;
+			position: absolute;
+			inset: 0 auto 0 0;
+			width: var(--branch-width);
+			height: 100%;
+			pointer-events: none;
+			mix-blend-mode: darken;
+			mask-image: linear-gradient(transparent 40px, black 4.5rem, black 88%, transparent);
+		}
+		.writing-heading {
+			align-items: center;
+			margin-bottom: 1.4rem;
+			gap: 0.5rem;
+		}
 		h2 {
-			font-size: 16px;
+			font-size: clamp(1.1rem, 5.4vw, 1.55rem);
+			letter-spacing: -0.03em;
+			color: var(--ink);
+		}
+		.writing-heading a {
+			font-size: 0.875rem;
 		}
 		ul {
-			gap: 24px;
-		}
-		li a {
-			padding-left: 0;
-			margin-left: 0;
+			gap: 1.85rem;
+			padding-left: calc(var(--branch-width) - var(--gutter));
 		}
 		.essay-title {
-			font-size: 21px;
-		}
-		.essay-title::before {
-			display: none;
+			font-size: clamp(1.25rem, 5.6vw, 1.5rem);
+			text-wrap: balance;
 		}
 		.essay-description {
-			font-size: 13.5px;
+			margin-top: 0.45em;
+			font-size: 0.9375rem;
+			line-height: 1.4;
+			text-wrap: pretty;
 		}
 	}
- 	@media (max-width: 760px) and (max-height: 740px) {
- 		.home {
- 			padding-top: 14px;
- 		}
- 		.bio {
- 			font-size: 15px;
- 			line-height: 1.45;
- 		}
- 		.bio :global(p + p) {
- 			margin-top: 0.6em;
- 		}
- 		nav {
- 			margin-top: 0.3em;
- 		}
- 	}
 </style>

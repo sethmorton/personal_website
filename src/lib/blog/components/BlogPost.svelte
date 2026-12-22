@@ -380,22 +380,33 @@
 		}
 	}
 
-	@media (max-width: 640px) {
+	@media (max-width: 760px) {
+		.post-nav {
+			padding: 12px var(--gutter) 0;
+		}
+		.post-content {
+			padding: 0 var(--gutter) 4rem;
+		}
 		.blog-hero {
-			margin-bottom: 3.5rem;
+			margin: 0.75rem 0 2.6rem;
 		}
-
 		.hero-figure {
-			margin-bottom: 2.25rem;
+			margin-bottom: 1.6rem;
 		}
-
 		.hero-figure img {
-			max-height: 230px;
-			max-width: 70%;
+			max-height: clamp(130px, 21svh, 200px);
 		}
-
+		.hero-rule {
+			display: none;
+		}
+		.hero-title {
+			margin: 0;
+			font: 450 clamp(1.9rem, 8.35vw, 2.6rem) / 1.14 var(--font-body);
+			letter-spacing: -0.035em;
+		}
 		.hero-meta {
-			margin: 1.5rem 0 2rem;
+			margin: 1rem 0 0;
+			font-size: 0.93rem;
 		}
 	}
 

@@ -196,4 +196,21 @@
 	.rawls {
 		position: relative;
 	}
+	@media (max-width: 760px) {
+		.manuscript .page-title {
+			font-size: clamp(2.5rem, 12.5vw, 3.375rem);
+			letter-spacing: -0.045em;
+			line-height: 1.04;
+		}
+		.opening {
+			font-size: clamp(1.16rem, 5vw, 1.3rem);
+			line-height: 1.52;
+		}
+		.blog-prose h2,
+		.blog-prose h2.first-heading {
+			margin: 3rem 0 1.2rem;
+			font-size: clamp(1.6rem, 7.2vw, 1.875rem);
+			line-height: 1.17;
+		}
+	}
 </style>

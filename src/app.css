@@ -186,6 +186,63 @@ button:focus-visible {
 		transform: translate(2px, -2px);
 	}
 }
+@media (max-width: 760px) {
+	:root {
+		--gutter: clamp(18px, 6vw, 32px);
+		--text-body: clamp(1rem, 4.35vw, 1.1rem);
+		--text-entry: clamp(1.2rem, 5.25vw, 1.45rem);
+		--text-page-title: clamp(2.25rem, 11vw, 3rem);
+	}
+	.site-page {
+		padding: 12px var(--gutter) 4rem;
+	}
+	.page-nav {
+		margin-bottom: 1.5rem;
+	}
+	:is(.page-nav, .page-footer) .text-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		font: 400 0.875rem / 1.5 var(--font-ui);
+	}
+	.page-title,
+	.entry-title {
+		font-family: var(--font-body);
+		letter-spacing: -0.035em;
+	}
+	.entry-title {
+		text-wrap: balance;
+	}
+	.entry-meta {
+		font-variant-numeric: tabular-nums;
+		margin-top: 0.4rem;
+	}
+	.illustrated-entry > a {
+		position: relative;
+		padding-right: calc(clamp(52px, 16vw, 80px) + 1rem);
+	}
+	.illustrated-entry > a::after {
+		content: '';
+		position: absolute;
+		right: 0;
+		top: 50%;
+		transform: translateY(-50%);
+		width: clamp(52px, 16vw, 80px);
+		aspect-ratio: 1;
+		background: var(--plate) center / contain no-repeat;
+		mix-blend-mode: multiply;
+	}
+	.illustrated-entry .entry-link svg {
+		display: none;
+	}
+	.illustrated-entry .entry-link {
+		min-height: clamp(80px, 22vw, 104px);
+	}
+	.illustrated-entry a:active .entry-title {
+		color: var(--blue);
+	}
+}
+
 /* Starts at 0.001, not 0: Chrome records no FCP/LCP for content that first paints fully
    transparent and is then faded in by a compositor animation. */
 @keyframes site-enter {

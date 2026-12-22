@@ -189,10 +189,9 @@
 	border-left-color: var(--rule);
 }
 
-@media (max-width: 640px) {
-	.blog-prose {
-		font-size: 1.02rem;
-		line-height: 1.66;
+@media (max-width: 760px) {
+	.blog-prose :is(p, li) {
+		text-wrap: pretty;
 	}
 
 	.blog-prose h1 {
@@ -229,4 +228,16 @@
 
 .manuscript [id] {
 	scroll-margin-top: var(--space-page);
+}
+
+@media (max-width: 760px) {
+	.manuscript .page-title {
+		font-size: var(--text-page-title);
+		font-weight: 500;
+		line-height: 1.1;
+	}
+	.manuscript .page-header {
+		margin-bottom: 2rem;
+		text-wrap: pretty;
+	}
 }
