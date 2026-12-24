@@ -37,10 +37,8 @@ let cell: Cell | undefined;
 let onCell: (() => void) | undefined;
 
 const MS = 720;
-const LAG = 0.45; // how much later the essay's end of the line moves than the cell's end
+const LAG = 0.35; // how much later one end of the line moves than the other
 const SAMPLES = 72;
-const LEAVING = [0.6, 1];
-const RETURNING = [0.2, 0.7]; // it stays pale while it crosses the bio
 
 let stop: (() => void) | undefined; // drops the fibre wherever it is
 
@@ -78,10 +76,13 @@ function readMargin() {
 		ink: getComputedStyle(inked).stroke,
 		width: parseFloat(getComputedStyle(line).strokeWidth),
 		/** The part of the line, from its top, that reading has inked. */
-		unread: 1 - clamp(read / total)
+		unread: 1 - clamp(read / total),
+		flip: false
 	};
 }
 type Margin = NonNullable<ReturnType<typeof readMargin>>;
+/** The same line from the top down, for a branch that runs down to its essay: no end passes the other. */
+const flipped = (m: Margin): Margin => ({ ...m, at: m.at.toReversed(), flip: true });
 
 /** The branch's own line, smoothed through its stipple: SAMPLES + 1 window px points. */
 function homeLine({ f, fibres, essay, xy, dotXY, x, y }: Branch) {
@@ -115,8 +116,31 @@ function homeLine({ f, fibres, essay, xy, dotXY, x, y }: Branch) {
 }
 
 /**
- * Draws the fibre at `p`: 0 is the branch exactly as the homepage draws it, 1 the margin's,
- * whose paler ink it has between the `pale` pair of `p`.
+ * Where a point of the fibre at `s` (0..1, from the cell's end) and at `x`, `y` on the homepage
+ * is at `p`, for a line whose middle is at `mid` there. The line goes across and takes its
+ * margin's shape first, both ways, while the words it passes are still hidden (see `fly`), so
+ * it never bunches up; its middle moves up or down the margin at leisure. On phones it only
+ * does that inside the gutter, so there coming back is going, reversed.
+ */
+function place(m: Margin, mid: number, s: number, x: number, y: number, p: number, out: boolean) {
+	const phone = innerWidth <= 760; // as in ink.css
+	const cross = phone ? 0.32 : 0.42;
+	const ease = (t: number, end: number) => smooth(0, 1, t * (1 + LAG) - LAG * end);
+	const across = out || phone ? ease(p / cross, s) : 1 - ease((1 - p) / cross, 1 - s);
+	const down = smooth(phone ? 0.2 : 0, 0.8, p);
+	const n = Math.min(s * SAMPLES, SAMPLES - 1e-6),
+		j = n | 0;
+	const to = (c: number) => m.at[j][c] + (m.at[j + 1][c] - m.at[j][c]) * (n - j);
+	const end = (m.at[0][1] + m.at[SAMPLES][1]) / 2;
+	return [
+		x + (to(0) - x) * across,
+		mid + (end - mid) * down + (y - mid) * (1 - across) + (to(1) - end) * across
+	];
+}
+
+/**
+ * Draws the fibre at `p`: 0 is the branch exactly as the homepage draws it, 1 the margin's.
+ * `out` is whether it is leaving the homepage. Returns the line it follows.
  */
 function draw(
 	ctx: CanvasRenderingContext2D,
@@ -124,26 +148,11 @@ function draw(
 	home: number[][],
 	m: Margin,
 	p: number,
-	pale = LEAVING
+	out: boolean
 ) {
 	const { f, fibres, xy, dotXY, colors } = b;
-	// The cell's end leads and the essay's end trails, so the line bends rather than turns.
-	const gone = (s: number) => {
-		const u = clamp(p * (1 + LAG) - LAG * s);
-		return u < 0.5 ? 4 * u ** 3 : 1 - (2 - 2 * u) ** 3 / 2;
-	};
-	const place = (i: number, x: number, y: number) => {
-		const s = fibres.foot[i],
-			e = gone(s),
-			n = Math.min(s * SAMPLES, SAMPLES - 1e-6),
-			j = n | 0;
-		const to = (c: number) => m.at[j][c] + (m.at[j + 1][c] - m.at[j][c]) * (n - j);
-		return [x + (to(0) - x) * e, y + (to(1) - y) * e];
-	};
-	const line = home.map(([x, y], n) => {
-		const e = gone(n / SAMPLES);
-		return [x + (m.at[n][0] - x) * e, y + (m.at[n][1] - y) * e];
-	});
+	const mid = (home[0][1] + home[SAMPLES][1]) / 2;
+	const line = home.map(([x, y], n) => place(m, mid, n / SAMPLES, x, y, p, out));
 	ctx.clearRect(0, 0, innerWidth, innerHeight);
 	ctx.lineCap = ctx.lineJoin = 'round';
 	const stroke = (from: number, to: number, color: string) => {
@@ -153,16 +162,18 @@ function draw(
 		ctx.stroke();
 	};
 	ctx.lineWidth = m.width * smooth(0, 0.35, p);
-	const tint = smooth(pale[0], pale[1], p),
+	const tint = smooth(0.6, 1, p),
 		turn = Math.round(m.unread * SAMPLES);
 	if (p > 0 && tint < 1) stroke(0, SAMPLES, colors[colors.length - 1]);
 	ctx.globalAlpha = tint;
 	if (tint > 0) stroke(0, SAMPLES, m.pale);
-	if (tint > 0 && turn < SAMPLES) stroke(turn, SAMPLES, m.ink);
+	if (tint > 0 && turn < SAMPLES)
+		stroke(m.flip ? 0 : turn, m.flip ? SAMPLES - turn : SAMPLES, m.ink);
 	ctx.globalAlpha = 1;
 
-	const left = 1 - smooth(0.04, 0.6, p); // of the twigs, the swellings and the stipple
-	if (left <= 0) return;
+	const left = 1 - smooth(0.04, 0.45, p); // of the twigs, the swellings and the stipple
+	if (left <= 0) return line;
+	const at = (i: number, x: number, y: number) => place(m, mid, fibres.foot[i], x, y, p, out);
 	ctx.globalCompositeOperation = 'darken';
 	for (const [key, list] of b.pieces) {
 		ctx.strokeStyle = colors[key >> 10];
@@ -172,7 +183,7 @@ function draw(
 			// Where a twig from one side meets one from another they part, or they would stretch.
 			if (Math.abs(fibres.foot[list[n]] - fibres.foot[list[n + 2]]) > 0.1) continue;
 			const [q0, q1, q2] = [list[n], list[n + 1], list[n + 2]].map((i) =>
-				place(i, xy[2 * i] + b.x, xy[2 * i + 1] + b.y)
+				at(i, xy[2 * i] + b.x, xy[2 * i + 1] + b.y)
 			);
 			ctx.moveTo((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2);
 			ctx.quadraticCurveTo(q1[0], q1[1], (q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2);
@@ -184,17 +195,35 @@ function draw(
 		ctx.fillStyle = colors[key];
 		ctx.beginPath();
 		for (const j of list) {
-			const [x, y] = place(j + f.w.length, dotXY[2 * j] + b.x, dotXY[2 * j + 1] + b.y),
+			const [x, y] = at(j + f.w.length, dotXY[2 * j] + b.x, dotXY[2 * j + 1] + b.y),
 				r = f.dots[j * 7 + 2] * b.k * left;
 			ctx.moveTo(x + r, y);
 			ctx.arc(x, y, r, 0, Math.PI * 2);
 		}
 		ctx.fill();
 	}
+	return line;
 }
 
-/** A canvas over the whole window; the page underneath hides its own copy of the fibre. */
-function lift() {
+/**
+ * The words of the page being entered that the line passes, hidden (BlogToc.svelte) until it
+ * has. On phones the homepage's are not in its way.
+ */
+function wordsAhead(out: boolean) {
+	if (!out && innerWidth <= 760) return;
+	const el = document.querySelector(out ? '.post-content' : '[data-intro]');
+	if (!el) return;
+	const { left, right, top, bottom } = el.getBoundingClientRect();
+	const pad = parseFloat(getComputedStyle(el).paddingLeft);
+	return { left: left + pad - 6, right: right - pad + 6, top, bottom };
+}
+
+/**
+ * A canvas over the whole window; the page underneath hides its own copy of the fibre. The
+ * root's `data-nerve` says how far it is: `out` or `back` (words in its way), `clear` of them,
+ * then `near` its place in the margin.
+ */
+function lift(state: 'out' | 'back') {
 	const canvas = document.createElement('canvas'),
 		dpr = devicePixelRatio || 1;
 	canvas.className = 'nerve';
@@ -204,7 +233,7 @@ function lift() {
 	const ctx = canvas.getContext('2d')!;
 	ctx.scale(dpr, dpr);
 	document.body.append(canvas);
-	document.documentElement.dataset.nerve = '';
+	document.documentElement.dataset.nerve = state;
 	let raf = 0;
 	const off = new AbortController();
 	const drop = () => {
@@ -220,19 +249,25 @@ function lift() {
 	for (const type of ['wheel', 'touchmove'])
 		addEventListener(type, drop, { passive: true, signal: off.signal });
 	/** Moves the fibre from one page's place for it to the other's, then lets that page have it. */
-	const fly = (b: Branch, m: Margin, out: boolean) => {
-		const home = homeLine(b);
+	const fly = (b: Branch, margin: Margin, out: boolean) => {
+		const home = homeLine(b),
+			m = home[0][1] < home[SAMPLES][1] ? flipped(margin) : margin,
+			words = wordsAhead(out),
+			state = document.documentElement.dataset;
 		let t0 = 0;
 		const step = (now: number) => {
 			t0 ||= now;
 			const u = (now - t0) / MS;
 			if (u >= 1) return drop();
 			// Sections may start to bud where the line already lies.
-			if (out && u > 0.72) document.documentElement.dataset.nerve = 'near';
-			draw(ctx, b, home, m, out ? u : 1 - u, out ? LEAVING : RETURNING);
+			if (out && u > 0.72) state.nerve = 'near';
+			const line = draw(ctx, b, home, m, out ? u : 1 - u, out);
+			const over = ([x, y]: number[]) =>
+				words && x > words.left && x < words.right && y > words.top && y < words.bottom;
+			if (state.nerve !== 'near' && !line.some(over)) state.nerve = 'clear';
 			raf = requestAnimationFrame(step);
 		};
-		draw(ctx, b, home, m, out ? 0 : 1);
+		draw(ctx, b, home, m, out ? 0 : 1, out);
 		raf = requestAnimationFrame(step);
 	};
 	return { ctx, drop, fly };
@@ -250,11 +285,11 @@ export function carry(from?: string, to?: string) {
 	if (from === '/' && to !== '/') {
 		const branch = essay(to) < 0 ? undefined : cell?.release(essay(to));
 		if (!branch) return;
-		const { ctx, drop, fly } = lift();
+		const { ctx, drop, fly } = lift('out');
 		stop = drop;
 		// Until there is a margin to go to, any will do: at p = 0 none of it shows.
 		const at = Array.from({ length: SAMPLES + 1 }, () => [0, 0]);
-		draw(ctx, branch, at, { at, pale: '', ink: '', width: 0, unread: 1 }, 0);
+		draw(ctx, branch, at, { at, pale: '', ink: '', width: 0, unread: 1, flip: false }, 0, true);
 		const arrive = async () => {
 			await tick();
 			if (stop !== drop) return;
@@ -267,7 +302,7 @@ export function carry(from?: string, to?: string) {
 	if (to === '/' && essay(from) >= 0) {
 		const margin = readMargin();
 		if (!margin) return;
-		const { ctx, drop, fly } = lift();
+		const { ctx, drop, fly } = lift('back');
 		stop = drop;
 		ctx.lineCap = ctx.lineJoin = 'round';
 		ctx.lineWidth = margin.width;

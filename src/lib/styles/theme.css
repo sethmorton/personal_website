@@ -6,6 +6,7 @@
 	--muted: #656975;
 	--blue: #28617a;
 	--rule: #d8d9df;
+	--gold: #b07a1e;
 	--accent-hover: color-mix(in srgb, var(--blue), var(--ink) 20%);
 	--accent-soft: color-mix(in srgb, var(--blue) 6%, var(--paper));
 	--font-display: Georgia, 'Times New Roman', serif;

@@ -208,6 +208,18 @@
 	.narrow {
 		pointer-events: none;
 	}
+	/* Words the travelling branch would cross wait until it has passed them, and the essay being
+	   left is gone before it sets off over it. */
+	:global([data-nerve] :is(.post-content, [data-intro])) {
+		transition: opacity 240ms ease-out;
+	}
+	:global([data-nerve='out'] .post-content),
+	:global([data-nerve='back'] [data-intro]) {
+		opacity: 0;
+	}
+	:global([data-nerve='back']::view-transition-old(root)) {
+		animation-duration: 140ms;
+	}
 	/* While the branch is on its way the trunk is not here yet. Its lower end lies down first, so
 	   the sections bud off it from the last one up, each twig out of the fibre with its title. */
 	:global([data-nerve]) .trunk {
@@ -219,10 +231,10 @@
 			transform 420ms var(--ease-out) calc(var(--up) * 45ms),
 			opacity 420ms ease-out calc(var(--up) * 45ms);
 	}
-	:global([data-nerve='']) .bud {
+	:global([data-nerve]:not([data-nerve='near'])) .bud {
 		transform: scale(0);
 	}
-	:global([data-nerve='']) li {
+	:global([data-nerve]:not([data-nerve='near'])) li {
 		opacity: 0;
 	}
 	/* The section you are in: its bead swells inside a ring, as on the homepage. */

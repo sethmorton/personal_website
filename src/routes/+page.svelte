@@ -3,6 +3,7 @@
 	import { browser } from '$app/environment';
 	import SEO from '$lib/blog/components/SEO.svelte';
 	import Bio from '$lib/lab/Bio.svelte';
+	import Grass from '$lib/lab/Grass.svelte';
 	import { selectedWriting, socialLinks } from '$lib/data/writing';
 	import { mountInk } from '$lib/lab/inkNeurons';
 	import traceUrl from '$lib/lab/trace.json?url';
@@ -133,6 +134,7 @@
 			</ul>
 		</section>
 	</div>
+	<Grass {arriving} />
 </main>
 
 <style>
@@ -465,7 +467,7 @@
 			align-content: start;
 			height: auto;
 			min-height: 100svh;
-			padding-bottom: 4rem;
+			padding-bottom: 14rem; /* the grass, and its words */
 		}
 		.content {
 			display: contents;
