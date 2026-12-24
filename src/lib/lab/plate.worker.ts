@@ -19,6 +19,7 @@ import {
 	type Trace,
 	type Warp
 } from './ink';
+import { connect, type Fibres } from './fibres';
 
 /** Warp in plate px: a rigid-cell TPS (desktop) or a plain crop window scaled by k (phones). */
 export type PlateWarp =
@@ -48,7 +49,8 @@ export type PlateRequest =
 	  };
 /**
  * The flattened plate plus each essay dot (plate px) and its distance along the fibres from
- * the soma, and how freely each point (`sway`) and dot (`dotSway`) may move.
+ * the soma, how freely each point (`sway`) and dot (`dotSway`) may move, and how the fibres
+ * grow (`fibres`).
  */
 export type PlateMeta = Flat & {
 	type: 'meta';
@@ -58,7 +60,10 @@ export type PlateMeta = Flat & {
 	termD: number[];
 	sway: Float32Array;
 	dotSway: Float32Array;
+	fibres: Fibres;
 };
+/** The trace could not be fetched or read. */
+export type PlateFailed = { type: 'failed' };
 export type PlatePainted = {
 	type: 'plate';
 	id: number;
@@ -74,9 +79,19 @@ let colors: string[] = [];
 addEventListener('message', async (e: MessageEvent<PlateRequest>) => {
 	const m = e.data;
 	if (m.type === 'load') {
-		const t = (trace = decode((await (await fetch(m.url, { priority: 'low' })).json()) as Packed));
+		let t: Trace;
+		try {
+			t = trace = decode((await (await fetch(m.url)).json()) as Packed);
+		} catch {
+			return postMessage({ type: 'failed' } satisfies PlateFailed);
+		}
 		const plateDots = t.terminals.map(([x, y]) => [x * t.W, y * t.H]);
 		const sway = swayWeights(t, plateDots);
+		const flat = flatten(t);
+		const at = Float32Array.from([
+			...t.strokes.flatMap((s) => s.pts.map((v, i) => v * (i % 2 ? t.H : t.W))),
+			...t.dots.flatMap(([x, y]) => [x * t.W, y * t.H])
+		]);
 		colors = inkColors(t.pal);
 		meta = {
 			type: 'meta',
@@ -84,9 +99,10 @@ addEventListener('message', async (e: MessageEvent<PlateRequest>) => {
 			H: t.H,
 			plateDots,
 			termD: t.terminals.map(([, , d]) => d),
-			...flatten(t),
+			...flat,
 			sway: sway.pts,
-			dotSway: sway.dots
+			dotSway: sway.dots,
+			fibres: connect(flat, at)
 		};
 		postMessage(meta);
 		return;

@@ -4,6 +4,8 @@
 // dots its varicosities, stipple and essay terminals; a thin-plate spline bends the plate
 // onto the live page layout, and a slow current sways its outer fibres.
 
+/** Plate px (1586×992): the main soma; must match SOMA in scripts/build-cajal-trace.py. */
+export const SOMA: [number, number] = [425, 672];
 /**
  * Per point: `c` cell (always 0: the plate is the one cell), `d` distance along the fibres
  * from the soma in plate px, `b` the essay terminal it leads to (0..4 top to bottom; 8 +
@@ -281,7 +283,7 @@ export const RIPPLE = { amp: 3, reach: 120, wave: 14, speed: 0.08, fade: 1200 };
 /**
  * Moves points `idx` of `from` (canvas px, pairs) into `to` by the slow current at `now` ms
  * plus the ripple around `pointer` (canvas px, and when it last moved), each scaled by its
- * sway `weight`. `k` is canvas px per plate px.
+ * sway `weight` and the overall `gain`. `k` is canvas px per plate px.
  */
 export function swayPoints(
 	from: Float32Array,
@@ -290,6 +292,7 @@ export function swayPoints(
 	weight: Float32Array,
 	k: number,
 	now: number,
+	gain: number,
 	pointer: { x: number; y: number; t: number }
 ) {
 	const stir = Math.exp(-(now - pointer.t) / RIPPLE.fade);
@@ -315,8 +318,8 @@ export function swayPoints(
 			dx += (v * rx) / r;
 			dy += (v * ry) / r;
 		}
-		to[2 * i] = x + weight[i] * dx;
-		to[2 * i + 1] = y + weight[i] * dy;
+		to[2 * i] = x + gain * weight[i] * dx;
+		to[2 * i + 1] = y + gain * weight[i] * dy;
 	}
 }
 

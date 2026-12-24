@@ -6,9 +6,11 @@
 // The outer fibres live on the overlay too, where a slow current sways them (held still at
 // the soma and the essay dots) and the pointer stirs a ripple through them. All of it rests
 // while the art is off screen or the tab hidden, and under prefers-reduced-motion.
-// It is alive from the start: on arrival the cell grows out from the soma, it fires on its
-// own every few seconds, each essay's branch sprouts spines as it is read (and keeps them),
-// and the paper (set site-wide in +layout.svelte) warms and cools with the time of day.
+// Loading the page is the cell growing (grow.ts): it sends out its branches, and each essay
+// comes out of its dot once its branch has got there. Following an essay takes its branch
+// along (nerve.ts). It fires on its own every few seconds, each essay's branch sprouts spines
+// as it is read (and keeps them), and the paper (set site-wide in +layout.svelte) warms and
+// cools with the time of day.
 
 import {
 	ALL,
@@ -26,39 +28,43 @@ import {
 	type Pieces,
 	type Wave
 } from './ink';
-import { drawSpines, spineCount, spineSites, type Spine } from './living';
+import {
+	arrivalBirths,
+	cutBranch,
+	GAVE_UP,
+	Growth,
+	LATE,
+	put,
+	sincePaint,
+	type Births
+} from './grow';
+import { fitFigure, fitPage, fitStrip, textBoxes } from './fit';
+import { drawSpines, recall, remember, spineCount, spineSites, type Spine } from './living';
+import { cellReady, type Cell } from './nerve';
+import { SCALE, Strip } from './strip';
 import './ink.css'; // loading states: phone placeholder, desktop fade-in
-import type { PlateMeta, PlatePainted, PlateRequest, PlateWarp } from './plate.worker';
+import type { PlateFailed, PlateMeta, PlatePainted, PlateRequest } from './plate.worker';
 // Content-hashed asset URL, so the ~320 KB trace is cached immutably.
 import traceUrl from './trace.json?url';
 
-type Pt = [number, number];
-// Plate px (1586×992): the main soma; must match SOMA in scripts/build-cajal-trace.py.
-const SOMA: Pt = [425, 672];
-// Plate frame anchors (fractions), every 1/8 along each edge, pinned to the viewport frame:
-// fewer let the plate's edge bow inward between anchors and leave a bare strip.
-const FRAME = Array.from({ length: 8 }, (_, i) => i / 8).flatMap((f) => [
-	[f, 0],
-	[1, f],
-	[1 - f, 1],
-	[0, 1 - f]
-]);
-// The phone masthead fits the name into the upper left of this plate window.
-const PHONE_CROP = { x0: 0, x1: 0.64, y0: 0.12, y1: 0.86 };
 const V_SIGNAL = 0.9; // plate px per ms: an essay's signal reaches the soma in under a second
 const V_IDLE = 0.45;
 const V_RINGS = 0.18; // slow enough that the soma's contour rings darken one after another
 const FRAME_MS = 40; // the overlay steps at ~24 fps, like drawn animation on twos
-const GROW_MS = 2400; // on arrival the cell grows out from the soma across the paper
-const FADE_MS = 700; // ...then the static plate fades in under the finished drawing
-const STORE = 'ink-paths';
-const HALF_LIFE = 21 * 864e5; // learned paths fade over weeks
+const QUIET = 7000; // ms before the cell first fires on its own
+const SETTLE = 3500; // ms over which the current picks up in a still drawing
+
+// The worker and what it decoded outlive the page, so coming back from an essay finds the
+// cell ready; plates are numbered across visits.
+let warm: { worker: Worker; meta?: PlateMeta } | undefined;
+let plates = 0;
 
 /**
  * Mounts the art behind `home`. Essays are `[data-essay]` in order, each with a `[data-title]`
  * the axon dot sits beside (level with its first line); `[data-intro]` is the bio block;
  * `[data-text]` blocks are kept clear of ink; `related[i]` lists the essays a signal from
- * essay i travels on to.
+ * essay i travels on to. If `home` has the class `arriving` the cell grows in, and an essay
+ * gets the class `here` when its branch reaches it; the class goes once all of them have.
  */
 export function mountInk({
 	home,
@@ -75,12 +81,13 @@ export function mountInk({
 	const phoneQuery = window.matchMedia('(max-width: 760px)'); // as in ink.css and +page.svelte
 	let reduce = motionQuery.matches;
 	const essays = [...home.querySelectorAll<HTMLElement>('[data-essay]')];
-	const octx = overlay.getContext('2d')!;
 	const [branches, pulses] = home.querySelectorAll<HTMLCanvasElement>('canvas.branches');
-	const branchScale = 0.6;
-	let branchPlate: PlatePainted | undefined;
-	let branchId = 0;
-	const worker = new Worker(new URL('./plate.worker.ts', import.meta.url), { type: 'module' });
+	const [bctx, octx] = [base, overlay].map((c) => c.getContext('2d')!);
+	const fresh = !warm;
+	warm ??= {
+		worker: new Worker(new URL('./plate.worker.ts', import.meta.url), { type: 'module' })
+	};
+	const { worker } = warm;
 	let meta: PlateMeta | undefined;
 	let groups: FibreGroup[] = [];
 	let colors: string[] = [];
@@ -92,20 +99,28 @@ export function mountInk({
 	let movers = new Uint32Array(0),
 		dotMovers = new Uint32Array(0);
 	let swayPieces: Pieces = new Map(),
-		swayDots: Pieces = new Map(),
-		allPieces: Pieces = new Map(),
-		allDots: Pieces = new Map();
-	// Arrival growth: when it began (0: not growing), and the farthest fibre from the soma.
-	let growFrom = 0,
-		maxD = 0,
-		firstPlate = true;
+		swayDots: Pieces = new Map();
 	let spines: Spine[][] = [],
 		born: number[][] = [];
-	// The plate on the base canvas leaves the swaying fibres to the overlay.
-	let baseSway = false;
+	// The base canvas leaves the swaying fibres to the overlay. They move by their own clock,
+	// which stands still while the drawing does, so the current never jumps.
+	let baseSway = false,
+		tide = 0;
+	let plate: ImageBitmap | undefined; // the painted still plate, until all of it is on `base`
+	// The arrival: `waiting` until the cell grows (since `growFrom`, 0: it does not); `rest` is
+	// its swaying fibres at rest.
+	let waiting = home.classList.contains('arriving') && !reduce && !document.hidden,
+		growth: Growth | undefined,
+		births: Births | undefined,
+		growFrom = 0,
+		rest: HTMLCanvasElement | undefined;
+	/** The essay whose branch nerve.ts is carrying, or -1. */
+	let away = -1;
+	let withdraw: (() => void) | undefined; // takes the cell back from nerve.ts
+	if (!waiting) home.classList.remove('arriving');
 	const pointer = { x: 0, y: 0, t: -Infinity };
 	const visiblePlates = new Set<Element>();
-	let phone = false;
+	let phone = phoneQuery.matches;
 	let halo: number[][] = [];
 	let paintId = 0,
 		w = 0,
@@ -132,24 +147,16 @@ export function mountInk({
 		if (shown !== litShown[i]) essays[i].style.setProperty('--lit', (litShown[i] = shown));
 	};
 
-	// Learned path strength per essay, decayed by time since the last visit.
-	const learned = (() => {
-		try {
-			const s: { w: number[]; t: number } = JSON.parse(localStorage.getItem(STORE) ?? '');
-			const f = 0.5 ** ((Date.now() - s.t) / HALF_LIFE);
-			return essays.map((_, i) => (s.w[i] ?? 0) * f);
-		} catch {
-			return essays.map(() => 0);
-		}
-	})();
+	const learned = recall(essays.length);
 	const boost = () => [...learned.map((v) => 1 + 0.45 * v), 1];
+	/** The figure's lines are drawn a little heavier on phones. */
+	const figureBoost = () => (phone ? boost().map((v) => v * 1.3) : boost());
 	const post = (m: PlateRequest) => worker.postMessage(m);
-	const paint = () => lastPaint && post({
-		...lastPaint, id: ++paintId, boost: phone ? boost().map((v) => v * 1.3) : boost()
-	});
+	const paint = () =>
+		lastPaint && post({ ...lastPaint, id: (paintId = ++plates), boost: figureBoost() });
 	const strengthen = (i: number, amount: number) => {
 		learned[i] = Math.min(1, learned[i] + amount);
-		localStorage.setItem(STORE, JSON.stringify({ w: learned, t: Date.now() }));
+		remember(learned);
 		clearTimeout(repaint);
 		repaint = window.setTimeout(paint, 1500);
 	};
@@ -157,155 +164,133 @@ export function mountInk({
 	/** Measures the page (reads only) and asks the worker for a plate that fits it. */
 	const layout = () => {
 		if (!meta) return;
-		const { W, H, plateDots } = meta;
+		size = `${home.clientWidth}x${home.clientHeight}`;
 		dpr = window.devicePixelRatio || 1;
-		w = home.clientWidth;
 		phone = phoneQuery.matches;
-		const box = home.getBoundingClientRect();
-		const targets = (origin: DOMRect) => essays.map((el) => {
-			const title = el.querySelector<HTMLElement>('[data-title]')!;
-			const r = title.getBoundingClientRect();
-			const line = parseFloat(getComputedStyle(title).lineHeight);
-			return [r.left - origin.left - 20, r.top + line / 2 - origin.top] as Pt;
-		});
-		let warp: PlateWarp;
-		const boxOrigin = phone ? base.getBoundingClientRect() : box;
-		if (phone) {
-			w = base.clientWidth;
-			h = base.clientHeight;
-			const cw = (PHONE_CROP.x1 - PHONE_CROP.x0) * W;
-			const ch = (PHONE_CROP.y1 - PHONE_CROP.y0) * H;
-			k = Math.min(w / cw, h / ch);
-			warp = {
-				x0: PHONE_CROP.x0 * W - (w / k - cw) / 2,
-				y0: PHONE_CROP.y0 * H - (h / k - ch) / 2
-			};
-		} else {
-			h = home.clientHeight;
-			const intro = home.querySelector('[data-intro]')!.getBoundingClientRect();
-			const dots = targets(box);
-			const dx = Math.min(...dots.map((d) => d[0]));
-			const il = intro.left - box.left;
-			const soma: Pt = [
-				il + (dx - il) * 0.39,
-				// At least one dendrite length (~125 plate px) below the bio, so the tree clears the links.
-				Math.min(h * 0.85, Math.max(intro.bottom - box.top + (125 * h) / H, h * 0.678))
-			];
-			// The plate's empty zones beside the trunk are pinned just outside the real bio, so
-			// the ink flows around the words. The bio zone is pinned on its whole bottom edge:
-			// pinning only its right end let the left river rise under the last lines, where the
-			// halo then visibly cut the fibres.
-			const ir = intro.right - box.left + 24;
-			const ib = intro.bottom - box.top + 28;
-			const zones = [
-				[0.06, 0.06, il - 8, intro.top - box.top],
-				[0.36, 0.06, ir, intro.top - box.top],
-				[0.06, 0.47, il - 8, ib],
-				[0.2, 0.49, (il + ir) / 2, ib],
-				[0.36, 0.5, ir, ib]
-			];
-			k = h / H;
-			warp = {
-				src: [
-					SOMA,
-					...plateDots,
-					...FRAME.map(([fx, fy]) => [fx * W, fy * H]),
-					...zones.map(([fx, fy]) => [fx * W, fy * H])
-				],
-				dst: [
-					soma,
-					...dots,
-					...FRAME.map(([fx, fy]) => [fx * w, fy * h]),
-					...zones.map(([, , x, y]) => [x, y])
-				],
-				cells: [[...SOMA, 90], ...plateDots.map(([x, y]) => [x - 46, y, 60])]
-			};
-		}
-		halo = [];
-		for (const el of home.querySelectorAll('[data-text]')) {
-			const range = document.createRange();
-			range.selectNodeContents(el);
-			for (const r of range.getClientRects())
-				if (r.width > 0 && r.top < boxOrigin.bottom)
-					halo.push([r.left - boxOrigin.left, r.top - boxOrigin.top, r.width, r.height]);
-		}
+		const fit = phone ? fitFigure(meta, base) : fitPage(meta, home, essays);
+		({ w, h, k } = fit);
+		halo = textBoxes(home, base);
 		feather = phone ? 48 : 0;
-		lastPaint = {
-			type: 'paint',
-			w,
-			h,
-			dpr,
-			k,
-			warp,
-			feather,
-			halo,
-			sway: !reduce,
-			terminals: !phone
-		};
+		lastPaint = { type: 'paint', ...fit, dpr, feather, halo, sway: !reduce, terminals: !phone };
 		paint();
-		branchPlate = undefined;
-		branchId = phone ? -paintId : 0;
-		if (phone) {
-			const rect = branches.getBoundingClientRect();
-			const dots = targets(rect);
+		strip.id = 0;
+		if (phone)
 			post({
-				...lastPaint, id: branchId, w: rect.width, h: rect.height, k: branchScale,
-				terminals: true, sway: false, halo: [], feather: 0, boost: boost(),
-				warp: {
-					src: [...plateDots, ...plateDots.map(([x, y]) => [x - 210, y])],
-					dst: [...dots, ...dots.map(([, y]) => [0, y])],
-					cells: []
-				}
+				...lastPaint,
+				...fitStrip(meta, branches, essays, SCALE),
+				id: (strip.id = ++plates),
+				terminals: true,
+				sway: false,
+				halo: [],
+				feather: 0,
+				boost: boost()
 			});
-		}
 	};
 
 	const onMeta = (m: PlateMeta) => {
-		meta = m;
+		meta = warm!.meta = m;
 		colors = inkColors(m.pal);
 		groups = fibreGroups(m);
 		movers = Uint32Array.from(m.sway.keys()).filter((i) => m.sway[i] > 0);
 		dotMovers = Uint32Array.from(m.dotSway.keys()).filter((j) => m.dotSway[j] > 0);
 		swayDots = dotPieces(m, (j) => m.dotSway[j] > 0);
-		maxD = m.d.reduce((a, v) => Math.max(a, v), 0);
 		spines = spineSites(m, m.termD);
 		born = spines.map((_, e) => Array.from({ length: spineCount(learned[e]) }, () => -Infinity));
-		layout();
+		// The dots are placed beside the titles, so the words must be in their own font first.
+		if (document.fonts.status === 'loaded') layout();
+		else document.fonts.ready.then(() => dead || layout());
 	};
 
-	worker.addEventListener('message', (e: MessageEvent<PlateMeta | PlatePainted>) => {
-		const m = e.data;
-		if (m.type === 'meta') return onMeta(m);
-		if (m.id === branchId) {
-			branches.width = pulses.width = m.bitmap.width;
-			branches.height = pulses.height = m.bitmap.height;
-			branches.getContext('bitmaprenderer')!.transferFromImageBitmap(m.bitmap);
-			branchPlate = m;
-			return;
+	const strip = new Strip(branches, pulses, waiting, () => {
+		if (!phone) return;
+		home.classList.remove('arriving');
+		withdraw ??= cellReady(cell);
+	});
+
+	/** The whole cell is drawn: nothing is growing or away any more. */
+	const settle = () => {
+		growth = births = rest = undefined;
+		growFrom = 0;
+		away = -1;
+		if (plate) put(bctx, plate), plate.close();
+		plate = undefined;
+		if (!phone) {
+			setTimeout(() => home.classList.remove('arriving'), 400); // the last essay is still coming out
+			withdraw ??= cellReady(cell);
 		}
-		if (m.id !== paintId) return m.bitmap.close(); // a newer layout is already on its way
-		// transferFromImageBitmap leaves the canvas size alone; match it so the plate stays 1:1.
+		drawOverlay();
+		clearTimeout(idle);
+		idle = 0;
+		resume();
+	};
+	/** Any scroll, key or press: everything is simply there. */
+	const finish = () => {
+		if (!waiting && !growFrom) return;
+		waiting = false;
+		born = born.map((list) => list.map(() => -Infinity));
+		if (growFrom) settle();
+		if (!phone) home.classList.remove('arriving');
+	};
+
+	/** The cell starts to grow, unless the essays have had to come out without it. */
+	const arrive = () => {
+		const since = sincePaint();
+		births = arrivalBirths(meta!.fibres, meta!.w.length, since);
+		if (since > GAVE_UP) home.classList.remove('arriving');
+		else if (since > LATE) for (const li of essays) li.classList.add('here');
+		waiting = false;
+		growFrom = performance.now();
+		born = born.map((list, e) =>
+			list.map((_, n) => growFrom + births!.pts[spines[e][n].seg] + 250)
+		);
+	};
+
+	const onPlate = (m: PlatePainted) => {
 		base.width = overlay.width = m.bitmap.width;
 		base.height = overlay.height = m.bitmap.height;
-		base.getContext('bitmaprenderer')!.transferFromImageBitmap(m.bitmap);
-		// The first plate on a desktop grows in on the overlay; the base shows once it is grown.
-		if (firstPlate && !reduce && !phone && visible()) growFrom = performance.now();
-		firstPlate = false;
-		overlay.dataset.painted = '';
-		if (!growFrom) base.dataset.painted = '';
+		plate?.close();
+		plate = m.bitmap;
 		xy = m.xy;
 		dotXY = m.dotXY;
 		live = xy.slice();
 		liveDots = dotXY.slice();
 		baseSway = lastPaint!.sway && movers.length > 0;
-		swayPieces = baseSway ? pieces(meta!, k, boost(), (i) => meta!.sway[i] > 0) : new Map();
-		if (growFrom) {
-			allPieces = pieces(meta!, k, boost(), () => true);
-			allDots = dotPieces(meta!, () => true);
+		swayPieces = baseSway ? pieces(meta!, k, figureBoost(), (i) => meta!.sway[i] > 0) : new Map();
+		if (waiting) arrive();
+		if (births) {
+			rest = document.createElement('canvas');
+			rest.width = base.width;
+			rest.height = base.height;
+			drawSway(rest.getContext('2d')!, xy, dotXY);
+			growth = new Growth(meta!, { w, h, dpr, k }, figureBoost(), xy, dotXY, births, !phone);
+			wake();
+		} else {
+			put(bctx, plate);
+			// A branch on its way back from its essay is let go of again before anything shows.
+			if (!phone) withdraw ??= cellReady(cell);
+			if (away < 0 || phone) plate.close(), (plate = undefined);
+			drawOverlay();
+			resume();
 		}
-		drawOverlay(performance.now());
-		resume();
-	});
+		base.dataset.painted = overlay.dataset.painted = '';
+	};
+
+	const onMessage = (e: MessageEvent<PlateMeta | PlatePainted | PlateFailed>) => {
+		const m = e.data;
+		if (m.type === 'failed') return onFail();
+		if (m.type === 'meta') return onMeta(m);
+		if (m.id === paintId) onPlate(m);
+		else if (m.id === strip.id) strip.take(m, meta!, boost(), dpr);
+		else m.bitmap.close(); // a newer layout is already on its way
+	};
+	/** No plate is coming: the page is complete without it. */
+	const onFail = () => {
+		warm?.worker.terminate();
+		warm = undefined;
+		home.classList.remove('arriving');
+	};
+	worker.addEventListener('message', onMessage);
+	worker.addEventListener('error', onFail);
 
 	/** Whether the art can be seen: on screen and in a visible tab. */
 	const visible = () => visiblePlates.size > 0 && !document.hidden;
@@ -330,15 +315,14 @@ export function mountInk({
 	/** Picks the canvas work back up: spontaneous firing and the current. */
 	const resume = () => {
 		if (reduce || !visible() || !live.length) return;
-		// The first spontaneous pulse comes soon after the cell has grown.
-		const first = growFrom ? growFrom + GROW_MS + 1500 - performance.now() : 1500;
-		if (!idle) idle = window.setTimeout(tick, first);
+		if (!idle) idle = window.setTimeout(tick, QUIET);
 		wake();
 	};
 
 	// Spontaneous activity: the cell fires every 5–9 s, scheduled off the frame loop.
 	function tick() {
 		idle = window.setTimeout(tick, 5000 + Math.random() * 4000);
+		if (growFrom || strip.growing || away >= 0) return;
 		waves.push({
 			groups: [ALL],
 			t0: performance.now(),
@@ -421,72 +405,105 @@ export function mountInk({
 			if (lit[i] > 0 && i !== hovered) fading = true;
 			showLit(i);
 		});
-		const run = visible() && live.length > 0;
-		const busy =
-			run && (waves.length > 0 || growFrom > 0 || (baseSway && now - pointer.t < 3 * RIPPLE.fade));
+		if (growFrom) growOn(now);
+		else if (away < 0) tide += dt;
+		if (strip.growing) strip.step(now, colors, reached);
+		const run = visible() && live.length > 0 && !growFrom;
+		const busy = run && (waves.length > 0 || (baseSway && tide - pointer.t < 3 * RIPPLE.fade));
 		if (run && (now - drawn >= FRAME_MS || !(busy || fading))) {
 			drawn = now;
-			drawOverlay(now);
+			drawOverlay();
 		}
-		// Growth, signals and ripples run on animation frames; the slow current alone is stepped
-		// by a timer at the same rate, as a standing animation-frame loop keeps the compositor
-		// busy even between steps.
-		if (fading || busy) raf = requestAnimationFrame(frame);
+		// Growth, signals and ripples run on animation frames; the slow current alone is stepped by a
+		// timer, as a standing animation-frame loop keeps the compositor busy even between steps.
+		if (fading || busy || growFrom || strip.growing) wake();
 		else if (run && baseSway) calm = window.setTimeout(wake, FRAME_MS);
 	}
 
-	/** How far along the fibres (plate px) the arriving ink has grown, or Infinity once grown. */
-	const growFront = (now: number) => {
-		if (!growFrom) return Infinity;
-		const u = (now - growFrom) / GROW_MS;
-		if (u >= 1) base.dataset.painted = ''; // fades in under the finished drawing
-		if (u >= 1 + FADE_MS / GROW_MS) return (growFrom = 0), Infinity;
-		return (maxD * (1 - Math.cos(Math.PI * Math.min(u, 1)))) / 2;
+	/** Lets out each essay whose branch has got to its dot. */
+	const reached = (b: Births, ms: number) =>
+		essays.forEach((li, i) => {
+			if (ms > b.dots[meta!.term.indexOf(i)] + 60) li.classList.add('here');
+		});
+
+	/** One step of the arrival: what has grown, the tips at work, and the essays reached. */
+	const growOn = (now: number) => {
+		const ms = now - growFrom;
+		if (!phone) reached(births!, ms);
+		if (growth!.step(ms)) return settle();
+		growth!.show(bctx, plate!);
+		growth!.show(octx, rest!);
+		octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		growth!.tips(octx, colors, ms);
+		drawSpines(octx, colors, spines, born, learned, xy, k, now, false);
+		clearPaper(octx, w, h, halo, feather);
+	};
+
+	/** The branch missing from the figure (on phones it is the strip that misses it), or -1. */
+	const gone = () => (phone ? -1 : away);
+
+	/** Draws the swaying fibres with their points at `at` and `atDots`. */
+	const drawSway = (ctx: CanvasRenderingContext2D, at: Float32Array, atDots: Float32Array) => {
+		const { b, dots } = meta!;
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		ctx.globalCompositeOperation = 'darken';
+		strokePieces(ctx, colors, swayPieces, at, (i) => b[i] !== gone());
+		fillDots(ctx, colors, swayDots, dots, atDots, k, (j) => dots[j * 7 + 6] !== gone());
 	};
 
 	/**
-	 * Redraws the overlay: while the cell grows in, all of it out to the growth front; then the
-	 * swaying fibres where the current has carried them (at rest under reduced motion). Then the
-	 * learned spines and the travelling signal fronts; text halos and phone feather as the plate.
+	 * Redraws the overlay: the swaying fibres where the current has carried them, the learned
+	 * spines and the travelling signal fronts; text halos and phone feather as the plate. A
+	 * branch that is away is left out.
 	 */
-	const drawOverlay = (now: number) => {
-		const m = meta!;
-		const front = growFront(now);
+	const drawOverlay = () => {
+		const m = meta!,
+			now = performance.now();
 		octx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		octx.clearRect(0, 0, w, h);
-		if (baseSway && !reduce) {
-			swayPoints(xy, live, movers, m.sway, k, now, pointer);
-			swayPoints(dotXY, liveDots, dotMovers, m.dotSway, k, now, pointer);
+		if (baseSway) {
+			const u = Math.min(1, tide / SETTLE),
+				gain = u * u * (3 - 2 * u);
+			swayPoints(xy, live, movers, m.sway, k, tide, gain, pointer);
+			swayPoints(dotXY, liveDots, dotMovers, m.dotSway, k, tide, gain, pointer);
+			drawSway(octx, live, liveDots);
 		}
-		octx.globalCompositeOperation = 'darken';
-		if (front < Infinity) {
-			strokePieces(octx, colors, allPieces, live, (i) => m.d[i] <= front);
-			fillDots(octx, colors, allDots, m.dots, liveDots, k, (j) => m.dots[j * 7 + 5] <= front);
-		} else if (baseSway) {
-			strokePieces(octx, colors, swayPieces, live);
-			fillDots(octx, colors, swayDots, m.dots, liveDots, k);
-		}
-		drawSpines(
-			octx,
-			colors,
-			spines,
-			born,
-			learned,
-			live,
-			k,
-			now,
-			reduce,
-			(seg) => m.d[seg] <= front
-		);
-		if (waves.length && branchPlate && visiblePlates.has(branches)) {
-			const ctx = pulses.getContext('2d')!;
-			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-			ctx.clearRect(0, 0, pulses.width / dpr, pulses.height / dpr);
-			drawWaves(ctx, colors, m, groups, waves, now, branchScale, branchPlate.xy, branchPlate.dotXY, true);
+		drawSpines(octx, colors, spines, born, learned, live, k, now, reduce);
+		if (waves.length && strip.plate && visiblePlates.has(branches)) {
+			const { xy, dotXY } = strip.plate;
+			strip.clear();
+			drawWaves(strip.over, colors, m, groups, waves, now, SCALE, xy, dotXY, true);
 		}
 		if (waves.length)
 			waves = drawWaves(octx, colors, m, groups, waves, now, k, live, liveDots, !phone);
 		clearPaper(octx, w, h, halo, feather);
+	};
+
+	const cell: Cell = {
+		release(e) {
+			const m = meta;
+			if (!m || !live.length || (phone && !strip.plate)) return;
+			if (growFrom) settle();
+			if (strip.growing) strip.settle();
+			cancel();
+			waves = [];
+			away = e;
+			if (plate) born[e].fill(Infinity); // on its way back: its spines sprout once it is
+			const look = { colors, boost: phone ? boost() : figureBoost(), dpr, k: phone ? SCALE : k };
+			const branch = phone
+				? cutBranch(m, e, look, strip.ctx, strip.plate!, strip.plate!)
+				: cutBranch(m, e, look, bctx, { xy, dotXY }, { xy: live, dotXY: liveDots });
+			drawOverlay();
+			return branch;
+		},
+		rejoin() {
+			if (away < 0) return;
+			if (plate) born[away] = born[away].map((_, n) => performance.now() + n * 25);
+			away = -1;
+			if (phone) strip.settle();
+			else if (plate) settle();
+			else paint();
+		}
 	};
 
 	// The pointer stirs the swaying fibres.
@@ -495,36 +512,41 @@ export function mountInk({
 		const r = overlay.getBoundingClientRect();
 		pointer.x = e.clientX - r.left;
 		pointer.y = e.clientY - r.top;
-		pointer.t = performance.now();
+		pointer.t = tide;
 		wake();
 	};
-	home.addEventListener('pointermove', stir, { passive: true });
+	const off = new AbortController(),
+		{ signal } = off;
+	home.addEventListener('pointermove', stir, { passive: true, signal });
+	for (const type of ['pointerdown', 'keydown', 'wheel', 'touchmove', 'scroll'])
+		addEventListener(type, finish, { passive: true, capture: true, signal });
 	const onVisibility = () => (visible() ? resume() : suspend());
-	document.addEventListener('visibilitychange', onVisibility);
+	document.addEventListener('visibilitychange', onVisibility, { signal });
 	const io = new IntersectionObserver((entries) => {
-		for (const entry of entries) {
-			if (entry.isIntersecting) {
-				visiblePlates.add(entry.target);
-				if (entry.target === branches && !reduce && meta) {
-					clearTimeout(idle);
-					tick();
-				}
-			} else visiblePlates.delete(entry.target);
-		}
+		for (const { isIntersecting, target } of entries)
+			if (isIntersecting) visiblePlates.add(target);
+			else visiblePlates.delete(target);
 		onVisibility();
 	});
 	io.observe(base);
 	io.observe(branches);
+	// The strip starts growing when its first essay is well on screen.
+	const stripSeen = new IntersectionObserver(
+		([entry]) => {
+			if (entry.isIntersecting && phone && strip.seen()) wake();
+		},
+		{ rootMargin: '0px 0px -30% 0px' }
+	);
+	stripSeen.observe(branches);
 	// Reduced motion switched on: everything stops and the plate is repainted whole; off: the
 	// swaying fibres move back to the overlay and the art comes alive again (on repaint).
 	const onMotion = () => {
 		reduce = motionQuery.matches;
-		if (branchPlate) pulses.width = branches.width;
 		cancel();
 		waves = [];
 		suspend();
-		growFrom = 0;
-		base.dataset.painted = '';
+		finish();
+		strip.settle();
 		lit.forEach((_, i) => {
 			lit[i] = i === hovered ? 1 : 0;
 			showLit(i);
@@ -534,35 +556,17 @@ export function mountInk({
 			paint();
 		}
 	};
-	motionQuery.addEventListener('change', onMotion);
+	motionQuery.addEventListener('change', onMotion, { signal });
 
 	const ro = new ResizeObserver(() => {
-		const next = `${home.clientWidth}x${home.clientHeight}`;
-		if (next === size) return;
-		size = next;
+		if (!size || size === `${home.clientWidth}x${home.clientHeight}`) return;
 		clearTimeout(resize);
 		resize = window.setTimeout(layout, 120);
 	});
-	// The trace is decoration: fetch it only once the text has painted (an idle callback asked
-	// for inside a frame runs after that frame is drawn) so it never competes with first paint.
-	let dead = false,
-		startFrame = 0,
-		startIdle = 0,
-		startTimer = 0;
-	const start = () => {
-		if (dead) return;
-		size = `${home.clientWidth}x${home.clientHeight}`;
-		post({ type: 'load', url: traceUrl });
-		ro.observe(home);
-	};
-	document.fonts.ready.then(() => {
-		if (dead) return;
-		startFrame = requestAnimationFrame(() => {
-			if (typeof requestIdleCallback === 'function')
-				startIdle = requestIdleCallback(start, { timeout: 1000 });
-			else startTimer = window.setTimeout(start, 100);
-		});
-	});
+	ro.observe(home);
+	let dead = false;
+	if (warm.meta) onMeta(warm.meta);
+	else if (fresh) post({ type: 'load', url: traceUrl });
 
 	return {
 		hover(i: number, on: boolean) {
@@ -570,7 +574,7 @@ export function mountInk({
 			if (reduce) {
 				lit[i] = on ? 1 : 0;
 				showLit(i);
-			} else if (on && meta) fire(i);
+			} else if (on && meta && !growFrom && away < 0) fire(i);
 			else {
 				cancel();
 				wake(); // let the title fade out
@@ -583,15 +587,14 @@ export function mountInk({
 		destroy() {
 			dead = true;
 			cancelAnimationFrame(raf);
-			cancelAnimationFrame(startFrame);
-			if (startIdle) cancelIdleCallback(startIdle);
-			for (const id of [...timers, idle, repaint, resize, calm, startTimer]) clearTimeout(id);
-			ro.disconnect();
-			io.disconnect();
-			home.removeEventListener('pointermove', stir);
-			document.removeEventListener('visibilitychange', onVisibility);
-			motionQuery.removeEventListener('change', onMotion);
-			worker.terminate();
+			for (const id of [...timers, idle, repaint, resize, calm]) clearTimeout(id);
+			for (const watch of [off, ro, io, stripSeen])
+				'abort' in watch ? watch.abort() : watch.disconnect();
+			withdraw?.();
+			worker.removeEventListener('message', onMessage);
+			worker.removeEventListener('error', onFail);
+			plate?.close();
+			strip.plate?.bitmap.close();
 		}
 	};
 }

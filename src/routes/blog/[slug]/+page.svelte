@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import BlogPost from '$lib/blog/components/BlogPost.svelte';
 	import SEO from '$lib/blog/components/SEO.svelte';
 	import { BLOG_META } from '$lib/blog/meta';
@@ -7,6 +7,9 @@
 	import type { PageData } from './$types';
 	let { data }: { data: PageData } = $props();
 	let slug = $derived(data.slug);
+	// Back leads to where the reader came from: the homepage, if that is where they were.
+	let fromHome = false;
+	afterNavigate(({ from }) => (fromHome = from?.url.pathname === '/'));
 	let selectedBlogPost = $derived(getBlogPostBySlug(publishedBlogPosts, slug));
 </script>
 
@@ -32,7 +35,7 @@
 			publishDate={selectedBlogPost.date}
 			title={selectedBlogPost.title}
 			image={selectedBlogPost.image ?? `/blog/${slug}.webp`}
-			onClose={() => goto('/blog')}
+			onClose={() => (fromHome ? history.back() : goto('/blog'))}
 		/>
 	</div>
 {/if}

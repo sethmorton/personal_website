@@ -1,5 +1,6 @@
-/* What the ink canvases show before the worker's plate arrives (both carry class "ink", the
-   base canvas comes first). Text is server-rendered, so the page is readable throughout. */
+/* What the homepage shows before and while the ink arrives (both ink canvases carry class
+   "ink", the base canvas comes first). Text is server-rendered, so the name and bio are
+   readable throughout, and without scripts or motion all of it is. */
 
 /* Phones: the figure is a fixed crop of the plate, so a pre-rendered copy
    (static/ink/phone-figure.webp) appears with the HTML until the live canvas paints. It is
@@ -13,9 +14,28 @@
 		background: var(--paper) url('/ink/phone-figure.webp') 0 0 / 100% 100% no-repeat;
 	}
 }
+/* ...unless the cell is about to grow there (grow.ts). Further down, each essay is grey until
+   its branch reaches it; then its title inks and the ring opens around its dot. */
+@media (max-width: 760px) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+	.arriving canvas.ink:first-of-type {
+		background: var(--paper);
+	}
+	.arriving .essay-title,
+	.arriving .essay-title::before {
+		transition: 450ms var(--ease-out);
+		transition-property: color, opacity, transform;
+	}
+	.arriving li:not(.here) .essay-title {
+		color: var(--muted);
+	}
+	.arriving li:not(.here) .essay-title::before {
+		opacity: 0;
+		transform: scale(0.2);
+	}
+}
 
-/* Desktop: the warp depends on the layout, so there is no pre-rendered copy. The ink fades
-   in instead of popping. */
+/* Desktop: the warp depends on the layout, so there is no pre-rendered copy. On arrival the
+   ink grows in; otherwise it fades in instead of popping. */
 @media (min-width: 761px) {
 	canvas.ink {
 		opacity: 0;
@@ -23,6 +43,9 @@
 	}
 	canvas.ink[data-painted] {
 		opacity: 1;
+	}
+	.arriving canvas.ink {
+		transition: none;
 	}
 }
 @media (min-width: 761px) and (prefers-reduced-motion: reduce) {
@@ -36,4 +59,49 @@
    still one the darker shows, as with 'darken' inside one canvas. */
 canvas.ink {
 	mix-blend-mode: darken;
+}
+
+/* The page arriving: `main.arriving` is in the served HTML, and inkNeurons.ts gives an essay
+   `here` when its branch has reached its dot, so that it comes out of it. Should no branch
+   ever come, the essays come by themselves (GAVE_UP in grow.ts). */
+@media (min-width: 761px) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+	.arriving :is(li a, .writing-heading) {
+		mask: linear-gradient(90deg, #000 45%, transparent 62%) 0 0 / 260% 100% no-repeat;
+		animation: come 620ms var(--ease-out) 2.3s backwards;
+	}
+	.arriving li.here a,
+	.arriving:has(li:first-child.here) .writing-heading {
+		animation: come-now 620ms var(--ease-out);
+	}
+	.arriving li.here .essay-title::before {
+		animation: open 520ms var(--ease-out) backwards;
+	}
+	.arriving li.here .essay-description {
+		animation: follow 620ms var(--ease-out) 110ms backwards;
+	}
+}
+@keyframes come {
+	from {
+		opacity: 0;
+		mask-position: 100% 0;
+		pointer-events: none;
+	}
+}
+@keyframes come-now {
+	from {
+		mask-position: 100% 0;
+		translate: -7px 0;
+	}
+}
+@keyframes open {
+	from {
+		opacity: 0;
+		transform: scale(0.2);
+	}
+}
+@keyframes follow {
+	from {
+		opacity: 0;
+		translate: -5px 0;
+	}
 }

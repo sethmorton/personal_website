@@ -1,5 +1,5 @@
 // What changes on the homepage ink over time (used by inkNeurons.ts): the paper's tone
-// through the day, and the spines a branch sprouts as its essay is read.
+// through the day, how well worn each essay's path is, and the spines it sprouts when read.
 
 import type { Flat } from './ink';
 
@@ -12,17 +12,37 @@ const TONES: [number, number[]][] = [
 ];
 
 /** The paper colour at `date`'s local time, eased (cosine) between the tones either side. */
-export function paperTone(date: Date) {
+export function paperTone(date: Date, tones = TONES) {
 	const h = date.getHours() + date.getMinutes() / 60;
-	let i = TONES.length - 1;
-	while (i > 0 && TONES[i][0] > h) i--;
-	if (TONES[i][0] > h) i = TONES.length - 1; // before the first tone: still the last one's night
-	const [from, a] = TONES[i],
-		[to, b] = TONES[(i + 1) % TONES.length];
+	let i = tones.length - 1;
+	while (i > 0 && tones[i][0] > h) i--;
+	if (tones[i][0] > h) i = tones.length - 1; // before the first tone: still the last one's night
+	const [from, a] = tones[i],
+		[to, b] = tones[(i + 1) % tones.length];
 	const f = ((h - from + 24) % 24) / ((to - from + 24) % 24);
 	const u = (1 - Math.cos(Math.PI * f)) / 2;
 	return `rgb(${a.map((v, c) => Math.round(v + (b[c] - v) * u)).join(' ')})`;
 }
+/** Sets the paper before first paint, so the page opens on it: an inline script's source. */
+export const paperScript = () =>
+	`document.documentElement.style.setProperty('--paper',(${paperTone})(new Date(),${JSON.stringify(TONES)}))`;
+
+const STORE = 'ink-paths';
+const HALF_LIFE = 21 * 864e5; // learned paths fade over weeks
+
+/** Learned path strength (0..1) of each of `n` essays, decayed by time since the last visit. */
+export function recall(n: number) {
+	let kept: { w: number[]; t: number } = { w: [], t: 0 };
+	try {
+		kept = JSON.parse(localStorage.getItem(STORE) ?? '') ?? kept;
+	} catch {
+		// nothing kept, or not ours: a first visit
+	}
+	const f = 0.5 ** ((Date.now() - kept.t) / HALF_LIFE);
+	return Array.from({ length: n }, (_, i) => (kept.w?.[i] ?? 0) * f);
+}
+export const remember = (w: number[]) =>
+	localStorage.setItem(STORE, JSON.stringify({ w, t: Date.now() }));
 
 /**
  * A dendritic spine: a fine twig with a bead at its tip, at fraction `t` along segment `seg`
@@ -84,7 +104,7 @@ export const spineCount = (v: number) => (v > 0 ? Math.min(CAP, 5 + Math.round(v
  * Draws each essay's first spineCount(learned[e]) spines on their segments' current
  * positions `xy` (canvas px; so they sway with their fibre), `k` canvas px per plate px.
  * `born[e]` holds when each shown spine appeared (a new one grows in over SPROUT_MS at `now`;
- * `instant` skips that); spines on segments `show` rejects are left out.
+ * `instant` skips that).
  */
 export function drawSpines(
 	ctx: CanvasRenderingContext2D,
@@ -95,8 +115,7 @@ export function drawSpines(
 	xy: Float32Array,
 	k: number,
 	now: number,
-	instant: boolean,
-	show: (seg: number) => boolean
+	instant: boolean
 ) {
 	ctx.globalCompositeOperation = 'darken';
 	ctx.lineCap = 'round';
@@ -108,7 +127,6 @@ export function drawSpines(
 		while (born[e].length < n) born[e].push(now + added++ * 55);
 		for (let i = 0; i < n; i++) {
 			const s = list[i];
-			if (!show(s.seg)) continue;
 			const g = instant ? 1 : Math.min(1, Math.max(0, (now - born[e][i]) / SPROUT_MS));
 			if (g <= 0) continue;
 			const grown = g * (2 - g);

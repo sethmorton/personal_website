@@ -1,11 +1,14 @@
 <script lang="ts">
-	// The contents of a post with two or more sections (its h2s, which get ids if they lack them),
-	// drawn in the left margin as a nerve: a bead for each section, and ink that runs down the
-	// fibre as you read. At the top of the post every title shows; once you are reading, only
-	// the section you are in, until you point at the nerve or tab into it. Wide screens only.
+	// The contents of a post (its h2s, or paragraphs that are only a bold heading, which get ids
+	// if they lack them), drawn in the left margin as a nerve: a bead for each section, and ink
+	// that runs down the fibre as you read. At the top of the post every title shows; once you
+	// are reading, only the section you are in, until you point at the nerve or tab into it.
+	// A post without sections has the nerve and one bead, its end; narrow screens have the nerve
+	// alone, beads on the line. Coming from the homepage, the trunk is the essay's own branch of
+	// the cell (nerve.ts): while that is on its way the nerve waits, then buds its sections.
 	import { onMount } from 'svelte';
 
-	const TWIG = 24; // px from the trunk to a bead
+	const TWIG = 24; // px from the svg's left edge to the trunk
 	const HEAD = 18; // px of bare trunk above the first section
 	let sections: { id: string; text: string }[] = $state([]);
 	let active = $state(-1);
@@ -14,27 +17,42 @@
 	let width = $state(0);
 	let step = $state(37); // px between sections
 	let present = $state(false);
+	let narrow = $state(false);
 
+	const beads = $derived(Math.max(1, sections.length));
+	const bead = $derived(narrow ? TWIG : 6); // px from the svg's left edge to the beads
 	const y = (i: number) => HEAD + (i + 0.5) * step;
-	const length = $derived(HEAD + sections.length * step);
-	/** The trunk wavers down the margin and ends in the last bead; the others branch off it. */
-	const nerve = $derived.by(() => {
-		const last = sections.length - 1;
-		let trunk = `M${TWIG} 0`;
-		for (let i = 0, from = 0; i < last; from = y(i++) - 9) {
-			const to = y(i) - 9,
+	const length = $derived(HEAD + beads * step);
+	/** The trunk wavers down the margin to the last bead. */
+	const trunk = $derived.by(() => {
+		let d = `M${TWIG} 0`;
+		// A long bare stretch wavers as often as one with sections does.
+		const n = sections.length || 6;
+		const ends = Array.from({ length: n }, (_, i) =>
+			sections.length ? y(i) - 9 : ((i + 1) * (y(0) - 9)) / n
+		);
+		ends.forEach((to, i) => {
+			const from = ends[i - 1] ?? 0,
 				lean = i % 2 ? 2.4 : -2.4;
-			trunk += `C${TWIG + lean} ${from + (to - from) / 3} ${TWIG - lean} ${to - (to - from) / 3} ${TWIG} ${to}`;
-		}
-		const twig = (i: number) => `C${TWIG} ${y(i) - 2} ${TWIG - 5} ${y(i)} 6 ${y(i)}`;
-		const twigs = sections.slice(0, last).map((_, i) => `M${TWIG} ${y(i) - 9}${twig(i)}`);
-		return [trunk + twig(last), ...twigs].join('');
+			d += `C${TWIG + lean} ${from + (to - from) / 3} ${TWIG - lean} ${to - (to - from) / 3} ${TWIG} ${to}`;
+		});
+		return d;
 	});
+	/** A bead's own fibre, off the trunk. */
+	const twig = (i: number) =>
+		`M${TWIG} ${y(i) - 9}` +
+		(narrow ? `V${y(i)}` : `C${TWIG} ${y(i) - 2} ${TWIG - 5} ${y(i)} 6 ${y(i)}`);
 
 	onMount(() => {
 		const wide = matchMedia('(min-width: 1180px)');
 		const prose = document.querySelector<HTMLElement>('.post-content');
-		const heads = [...(prose?.querySelectorAll<HTMLElement>('.blog-prose h2') ?? [])];
+		let heads = [...(prose?.querySelectorAll<HTMLElement>('.blog-prose h2') ?? [])];
+		if (!heads.length)
+			heads = [...(prose?.querySelectorAll<HTMLElement>('.blog-prose p') ?? [])].filter(
+				(p) =>
+					p.firstElementChild?.matches('strong') &&
+					p.textContent === p.firstElementChild.textContent
+			);
 		for (const h of heads) {
 			if (h.id) continue;
 			const base = (h.textContent!.toLowerCase().match(/[a-z0-9]+/g) ?? ['section']).join('-');
@@ -47,15 +65,20 @@
 		// The trunk hangs under the end of "Back" where that leaves the titles room, never closer
 		// than 48px to the text.
 		const place = () => {
-			present = sections.length >= 2 && wide.matches && !!prose;
-			if (!present || !prose) return;
+			present = !!prose;
+			if (!prose) return;
+			narrow = !wide.matches;
 			const edge =
 				prose.getBoundingClientRect().left + parseFloat(getComputedStyle(prose).paddingLeft);
 			const back = document.querySelector('.post-nav .text-link')?.getBoundingClientRect().right;
 			const right = back && back - 200 >= 24 && back <= edge - 48 ? back : edge - 48;
-			left = Math.max(24, right - 260);
-			width = right - left;
-			step = Math.min(37, (innerHeight - 180) / sections.length);
+			// On narrow screens it runs down the middle of what margin there is.
+			left = narrow ? 0 : Math.max(24, right - 260);
+			width = narrow ? edge / 2 + 4 : right - left;
+			step = Math.min(
+				sections.length ? 37 : 400,
+				(innerHeight - 180) / Math.max(1, sections.length)
+			);
 		};
 		// A section begins when its heading passes the upper third of the window; the ink reaches
 		// its bead just then, and runs on towards the next as you read.
@@ -64,15 +87,15 @@
 			if (raf) return;
 			raf = requestAnimationFrame(() => {
 				raf = 0;
-				if (!prose || !heads.length) return;
+				if (!prose) return;
 				const line = innerHeight / 3;
 				const tops = [prose, ...heads].map((h) => h.getBoundingClientRect().top);
 				tops.push(prose.getBoundingClientRect().bottom - innerHeight + line);
 				const at = tops.filter((t) => t <= line).length - 1; // 0: before the first section
 				active = Math.min(at, heads.length) - 1;
 				if (at < 0) return void (read = 0);
-				const stops = [0, ...heads.map((_, i) => y(i) + 6)];
-				const from = stops[Math.min(at, heads.length)],
+				const stops = [0, ...Array.from({ length: beads }, (_, i) => y(i) + 6)];
+				const from = stops[Math.min(at, beads)],
 					to = stops[at + 1] ?? from;
 				read =
 					from + ((to - from) * (line - tops[at])) / Math.max(1, (tops[at + 1] ?? line) - tops[at]);
@@ -103,15 +126,21 @@
 	<nav
 		class="blog-toc"
 		class:reading={active >= 0}
+		class:narrow
 		aria-label="Contents"
+		aria-hidden={narrow || !sections.length}
+		data-read={read}
 		style:left="{left}px"
 		style:width="{width}px"
 		style:--step="{step}px"
 	>
 		{#snippet fibre()}
-			<path d={nerve} />
-			{#each sections as s, i (s.id)}
-				<circle cx="6" cy={y(i)} r="3" />
+			<path class="trunk" d={trunk} />
+			{#each { length: beads } as _, i}
+				<g class="bud" style:--up={beads - 1 - i} style:transform-origin="{TWIG}px {y(i) - 9}px">
+					<path d={twig(i)} />
+					<circle cx={bead} cy={y(i)} r="3" />
+				</g>
 			{/each}
 		{/snippet}
 		<svg width={TWIG + 4} height={length} aria-hidden="true">{@render fibre()}</svg>
@@ -122,20 +151,26 @@
 			style:clip-path="inset(-9px -9px {length - read}px)"
 			aria-hidden="true">{@render fibre()}</svg
 		>
-		{#if active >= 0}
+		{#if active >= 0 && !narrow}
 			<span class="here" style:top="{y(active)}px"></span>
 		{/if}
-		<ol style:padding-top="{HEAD}px">
-			{#each sections as s, i (s.id)}
-				<li class:active={i === active} style:--far={Math.abs(i - Math.max(0, active))}>
-					<a
-						href="#{s.id}"
-						aria-current={i === active ? 'location' : undefined}
-						onclick={(e) => go(e, s.id)}>{s.text}</a
+		{#if !narrow}
+			<ol style:padding-top="{HEAD}px">
+				{#each sections as s, i (s.id)}
+					<li
+						class:active={i === active}
+						style:--up={beads - 1 - i}
+						style:--far={Math.abs(i - Math.max(0, active))}
 					>
-				</li>
-			{/each}
-		</ol>
+						<a
+							href="#{s.id}"
+							aria-current={i === active ? 'location' : undefined}
+							onclick={(e) => go(e, s.id)}>{s.text}</a
+						>
+					</li>
+				{/each}
+			</ol>
+		{/if}
 	</nav>
 {/if}
 
@@ -169,6 +204,26 @@
 	}
 	circle {
 		stroke: none;
+	}
+	.narrow {
+		pointer-events: none;
+	}
+	/* While the branch is on its way the trunk is not here yet. Its lower end lies down first, so
+	   the sections bud off it from the last one up, each twig out of the fibre with its title. */
+	:global([data-nerve]) .trunk {
+		visibility: hidden;
+	}
+	.bud,
+	li {
+		transition:
+			transform 420ms var(--ease-out) calc(var(--up) * 45ms),
+			opacity 420ms ease-out calc(var(--up) * 45ms);
+	}
+	:global([data-nerve='']) .bud {
+		transform: scale(0);
+	}
+	:global([data-nerve='']) li {
+		opacity: 0;
 	}
 	/* The section you are in: its bead swells inside a ring, as on the homepage. */
 	.here {
@@ -224,6 +279,8 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		a,
+		li,
+		.bud,
 		.here {
 			transition: none;
 		}

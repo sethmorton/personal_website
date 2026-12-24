@@ -4,7 +4,8 @@
 	import { beforeNavigate, afterNavigate, onNavigate } from '$app/navigation';
 	import { PUBLIC_POSTHOG_KEY } from '$env/static/public';
 	import { onMount } from 'svelte';
-	import { paperTone } from '$lib/lab/living';
+	import { paperScript, paperTone } from '$lib/lab/living';
+	import { carry } from '$lib/lab/nerve';
 
 	let { children } = $props();
 
@@ -59,18 +60,48 @@
 		};
 	});
 
-	// Crossfade between pages via the View Transitions API (no-op where unsupported).
+	// Crossfade between pages via the View Transitions API (no-op where unsupported). Between the
+	// homepage and one of its essays, the essay's branch of the cell comes along above the fade.
 	onNavigate((navigation) => {
-		if (!document.startViewTransition) return;
+		const fibre = carry(navigation.from?.url.pathname, navigation.to?.url.pathname);
+		const complete = navigation.complete.then(fibre?.arrive, (e) => {
+			fibre?.drop();
+			throw e;
+		});
+		if (!document.startViewTransition) return void complete.catch(() => {});
 		return new Promise((resolve) => {
 			document.startViewTransition(async () => {
 				resolve();
-				await navigation.complete;
+				await complete;
 			});
 		});
 	});
 </script>
 
+<svelte:head>
+	{@html `<script>${paperScript()}</script>`}
+</svelte:head>
+
 <div class="min-h-screen">
 	{@render children()}
 </div>
+
+<style>
+	/* The fibre between two pages (nerve.ts) moves live over their crossfade. */
+	:global(canvas.nerve) {
+		position: fixed;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		z-index: 10;
+		pointer-events: none;
+		view-transition-name: nerve;
+	}
+	:global(::view-transition-old(nerve)) {
+		display: none;
+	}
+	:global(::view-transition-group(nerve)),
+	:global(::view-transition-new(nerve)) {
+		animation: none;
+	}
+</style>

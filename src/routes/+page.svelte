@@ -1,11 +1,16 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { browser } from '$app/environment';
 	import SEO from '$lib/blog/components/SEO.svelte';
 	import Bio from '$lib/lab/Bio.svelte';
 	import { selectedWriting, socialLinks } from '$lib/data/writing';
 	import { mountInk } from '$lib/lab/inkNeurons';
+	import traceUrl from '$lib/lab/trace.json?url';
 
 	const RELATED = [[1, 2], [0, 2], [0, 1], [4], [3]];
+	// The page arrives with the cell growing in only when it is loaded, not when it is come back
+	// to: a loaded page is already in the document when this runs.
+	const arriving = !browser || !!document.querySelector('main.arriving');
 	let home: HTMLElement;
 	let base: HTMLCanvasElement;
 	let overlay: HTMLCanvasElement;
@@ -31,7 +36,11 @@
 	twitterCard="summary_large_image"
 />
 
-<main class="home" bind:this={home}>
+<svelte:head>
+	<link rel="preload" href={traceUrl} as="fetch" crossorigin="anonymous" fetchpriority="low" />
+</svelte:head>
+
+<main class="home" class:arriving bind:this={home}>
 	<canvas bind:this={base} class="ink" aria-hidden="true"></canvas>
 	<canvas bind:this={overlay} class="ink" aria-hidden="true"></canvas>
 	<div class="content">
