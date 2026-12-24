@@ -76,6 +76,8 @@
 		display: block;
 		width: 100%;
 		height: 100%;
+		filter: var(--art);
+		mix-blend-mode: var(--art-blend);
 	}
 	.motion-control {
 		display: block;

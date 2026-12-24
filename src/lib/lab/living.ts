@@ -1,33 +1,9 @@
-// What changes on the homepage ink over time (used by inkNeurons.ts): the paper's tone
-// through the day, how well worn each essay's path is, and the spines it sprouts when read.
+// What changes on the homepage ink over time (used by inkNeurons.ts): how well worn each
+// essay's path is, and the spines it sprouts when read.
 
 import type { Flat } from './ink';
 import { APART, type Ink } from './inkGl';
 import type { PlateMeta } from './plate.worker';
-
-/** Paper through the day: the hour each tone peaks at, and its RGB. Always light. */
-const TONES: [number, number[]][] = [
-	[2, [0xf2, 0xef, 0xe6]], // late night: quiet warm stone
-	[8.5, [0xf8, 0xf7, 0xf1]], // morning: crisp cool alabaster
-	[14, [0xf7, 0xf5, 0xec]], // afternoon: warm ivory, the plate's own paper
-	[19.5, [0xf5, 0xf1, 0xe4]] // evening: warm parchment
-];
-
-/** The paper colour at `date`'s local time, eased (cosine) between the tones either side. */
-export function paperTone(date: Date, tones = TONES) {
-	const h = date.getHours() + date.getMinutes() / 60;
-	let i = tones.length - 1;
-	while (i > 0 && tones[i][0] > h) i--;
-	if (tones[i][0] > h) i = tones.length - 1; // before the first tone: still the last one's night
-	const [from, a] = tones[i],
-		[to, b] = tones[(i + 1) % tones.length];
-	const f = ((h - from + 24) % 24) / ((to - from + 24) % 24);
-	const u = (1 - Math.cos(Math.PI * f)) / 2;
-	return `rgb(${a.map((v, c) => Math.round(v + (b[c] - v) * u)).join(' ')})`;
-}
-/** Sets the paper before first paint, so the page opens on it: an inline script's source. */
-export const paperScript = () =>
-	`document.documentElement.style.setProperty('--paper',(${paperTone})(new Date(),${JSON.stringify(TONES)}))`;
 
 const STORE = 'ink-paths';
 const HALF_LIFE = 21 * 864e5; // learned paths fade over weeks

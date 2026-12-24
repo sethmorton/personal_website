@@ -3,7 +3,10 @@
 	import { browser } from '$app/environment';
 	import SEO from '$lib/blog/components/SEO.svelte';
 	import Bio from '$lib/lab/Bio.svelte';
+	import Blossom from '$lib/lab/Blossom.svelte';
 	import Grass from '$lib/lab/Grass.svelte';
+	import Seed from '$lib/lab/Seed.svelte';
+	import Sky from '$lib/lab/Sky.svelte';
 	import { selectedWriting, socialLinks } from '$lib/data/writing';
 	import { mountInk } from '$lib/lab/inkNeurons';
 	import traceUrl from '$lib/lab/trace.json?url';
@@ -43,7 +46,9 @@
 
 <main class="home" class:arriving bind:this={home}>
 	<div bind:this={figure} class="ink"></div>
+	<Sky />
 	<div class="content">
+		<Seed />
 		<section class="intro" data-intro aria-labelledby="name">
 			<header>
 				<span class="portrait">
@@ -121,6 +126,7 @@
 			<ul onpointerover={enter} onpointerout={leave} onfocusin={enter} onfocusout={leave}>
 				{#each selectedWriting as post, i}
 					<li data-essay={i}>
+						<Blossom />
 						<a href={post.href} data-text onclick={() => ink?.visit(i)}>
 							<span class="essay-title" data-title
 								><span class="title-words">{post.title}</span></span
@@ -349,6 +355,10 @@
 		flex-direction: column;
 		justify-content: space-between;
 	}
+	li {
+		--title: clamp(18px, 1.55cqw, 58px);
+		position: relative;
+	}
 	li a {
 		display: block;
 		padding: 6px 0 6px 32px;
@@ -357,7 +367,7 @@
 	.essay-title {
 		position: relative;
 		display: block;
-		font: 400 clamp(18px, 1.55cqw, 58px) / 1.25 var(--font-body);
+		font: 400 var(--title) / 1.25 var(--font-body);
 		font-variation-settings:
 			'wght' calc(400 + var(--lit, 0) * 55),
 			'opsz' 36;
@@ -439,8 +449,8 @@
  		.bio :global(p + p) {
  			margin-top: 0.7em;
  		}
- 		.essay-title {
- 			font-size: 17px;
+ 		li {
+ 			--title: 17px;
  		}
  		.essay-description {
  			margin-top: 0.35em;
@@ -552,7 +562,7 @@
 			width: var(--branch-width);
 			height: 100%;
 			pointer-events: none;
-			mix-blend-mode: darken;
+			mix-blend-mode: var(--ink-blend);
 			mask-image: linear-gradient(transparent 40px, black 4.5rem, black 88%, transparent);
 		}
 		.writing-heading {
@@ -572,8 +582,10 @@
 			gap: 1.85rem;
 			padding-left: calc(var(--branch-width) - var(--gutter));
 		}
+		li {
+			--title: clamp(1.25rem, 5.6vw, 1.5rem);
+		}
 		.essay-title {
-			font-size: clamp(1.25rem, 5.6vw, 1.5rem);
 			text-wrap: balance;
 		}
 		.essay-description {

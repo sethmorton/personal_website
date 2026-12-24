@@ -14,8 +14,17 @@
 // cools with the time of day.
 
 import { ALL, GROWN, RIPPLE, waveStrength, type Births, type Moment, type Wave } from './inkGl';
-import { arrivalBirths, GAVE_UP, LATE, sincePaint, stripBirths } from './grow';
-import { fitFigure, fitPage, fitStrip, textBoxes } from './fit';
+import {
+	arrivalBirths,
+	GAVE_UP,
+	LATE,
+	sincePaint,
+	stripBirths,
+	treeBirths,
+	untilLanded
+} from './grow';
+import { isNight, onLight } from './daylight';
+import { fitFigure, fitPage, fitSapling, fitStrip, fitTree, textBoxes, type Fit } from './fit';
 import {
 	recall,
 	remember,
@@ -26,7 +35,7 @@ import {
 	type Spine
 } from './living';
 import { cellReady, prepare, type Cell } from './nerve';
-import { paperColor, thePlate, theSurface, type Plate } from './surface';
+import { thePlate, theSurface, type Plate } from './surface';
 import './ink.css'; // what shows before the ink, and how the page arrives
 
 const V_SIGNAL = 0.9; // plate px per ms: an essay's signal reaches the soma in under a second
@@ -166,13 +175,18 @@ export function mountInk({
 		size = `${home.clientWidth}x${home.clientHeight}`;
 		phone = phoneQuery.matches;
 		const { meta } = plate;
-		const fit = phone ? fitFigure(meta, figure) : fitPage(meta, home, essays);
+		const night = isNight();
+		const fit = phone
+			? night
+				? fitSapling(meta, home, figure)
+				: fitFigure(meta, figure)
+			: (night ? fitTree : fitPage)(meta, home, essays);
 		const boxes = textBoxes(home, figure);
 		if (phone) strip().put(branches);
 		const beside = phone && fitStrip(meta, branches, essays, STRIP);
 		const placed = await Promise.all([
-			main.lay(plate, fit, boxes, true, () => {
-				if (waiting) arrive();
+			main.lay(plate, fit, boxes, true, (...xy) => {
+				if (waiting) arrive(night ? xy : undefined, fit);
 				return births;
 			}),
 			beside && strip().lay(plate, beside, [], false, (xy) => stripBirths(meta.fibres, xy))
@@ -183,7 +197,7 @@ export function mountInk({
 		laid = true;
 		stripDone = false;
 		sprouting = performance.now() + 5 * SPROUT_MS;
-		tone();
+		draw();
 		figure.dataset.painted ??= growFrom ? 'growing' : '';
 		// The nerve takes a branch from what is whole: a phone's strip once it has grown.
 		if (!growFrom && !(phone && stripWaiting)) ready();
@@ -193,14 +207,6 @@ export function mountInk({
 		withdraw ??= cellReady(cell);
 		clearTimeout(ahead);
 		if (!reduce) ahead = window.setTimeout(prepare, 900);
-	};
-
-	/** The paper as it is now: the canvases are opaque, so they must be on the same. */
-	const tone = () => {
-		main.sheet.paper = paperColor();
-		if (phone) strip().sheet.paper = main.sheet.paper;
-		stripDone = false;
-		draw();
 	};
 
 	/** The whole cell is drawn: nothing is growing any more. */
@@ -232,15 +238,21 @@ export function mountInk({
 		if (!phone) home.classList.remove('arriving');
 	};
 
-	/** The cell starts to grow, unless the essays have had to come out without it. */
-	const arrive = () => {
+	/**
+	 * The cell starts to grow, unless the essays have had to come out without it. A tree, laid
+	 * out at `xy`, waits for its seed to land.
+	 */
+	const arrive = (xy: Float32Array[] | undefined, { warp }: Fit) => {
 		const { meta } = plate!,
 			since = sincePaint();
-		births = arrivalBirths(meta.fibres, meta.w.length, since);
+		births =
+			xy && 'dst' in warp
+				? treeBirths(meta.fibres, xy, warp.dst[0], since)
+				: arrivalBirths(meta.fibres, meta.w.length, since);
 		if (since > GAVE_UP) home.classList.remove('arriving');
 		else if (since > LATE) for (const li of essays) li.classList.add('here');
 		waiting = false;
-		growFrom = performance.now();
+		growFrom = performance.now() + (xy ? untilLanded(since) : 0);
 		born = born.map((list, e) =>
 			list.map((_, n) => growFrom + births!.pts[spines[e][n].seg] + 250)
 		);
@@ -475,8 +487,7 @@ export function mountInk({
 		resize = window.setTimeout(layout, 120);
 	});
 	ro.observe(home);
-	const papers = new MutationObserver(tone);
-	papers.observe(document.documentElement, { attributeFilter: ['style'] });
+	onLight.add(layout);
 
 	main.put(figure);
 	// The dots are placed beside the titles, so the words must be in their own font first.
@@ -513,7 +524,8 @@ export function mountInk({
 			cancelAnimationFrame(raf);
 			for (const id of [...timers, idle, resize, calm, ahead]) clearTimeout(id);
 			off.abort();
-			for (const watch of [ro, io, stripSeen, papers]) watch.disconnect();
+			onLight.delete(layout);
+			for (const watch of [ro, io, stripSeen]) watch.disconnect();
 			withdraw?.();
 		}
 	};

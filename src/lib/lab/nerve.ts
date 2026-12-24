@@ -311,7 +311,7 @@ function lift(state: 'out' | 'back') {
 		draw(m, out ? 0 : 1, out);
 		raf = requestAnimationFrame(step);
 	};
-	return { drop, fly };
+	return { drop, fly, signal: off.signal };
 }
 
 /**
@@ -346,11 +346,15 @@ export function carry(from?: string, to?: string) {
 		const margin = readMargin();
 		if (!margin) return;
 		if (!theSurface('nerve').alive) return;
-		const { drop, fly } = lift('back');
+		const { drop, fly, signal } = lift('back');
 		stop = drop;
 		drawMargin(margin);
 		// The homepage waits a moment for its cell, so the line always has somewhere to go.
 		const arrive = async () => {
+			// Its blossom opens again when the branch is home (Blossom.svelte).
+			const { classList } = document.querySelector(`[data-essay='${essay(from)}']`)!;
+			classList.add('away');
+			signal.addEventListener('abort', () => classList.remove('away'));
 			if (!cell)
 				await new Promise<void>((r) => {
 					onCell = r;

@@ -17,7 +17,8 @@
 	.ink {
 		background: url('/ink/phone-figure.webp') 0 0 / 100% 100% no-repeat;
 	}
-	.ink[data-painted] {
+	.ink[data-painted],
+	:root[data-night] .ink {
 		background: none;
 	}
 	.ink:not([data-painted]) canvas {

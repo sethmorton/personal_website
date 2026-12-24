@@ -1,10 +1,11 @@
 <script lang="ts">
 	// Grass along the foot of the homepage, and what counting it asks (grass.ts draws it).
 	import { onMount } from 'svelte';
+	import { isNight } from './daylight';
 	import { mountGrass } from './grass';
 
 	const STORE = 'grass-blades';
-	const AFTER = 1500; // ms the grass waits while the cell grows in
+	const AFTER = 1500; // ms the grass waits while the cell grows in; a seed needs it at once
 	const LINGER = 2600; // ms the words stay once the pointer has left
 	let { arriving }: { arriving: boolean } = $props();
 	let canvas: HTMLCanvasElement;
@@ -26,7 +27,7 @@
 			canvas.parentElement!,
 			canvas,
 			blades,
-			arriving ? AFTER : null,
+			arriving ? (isNight() ? 0 : AFTER) : null,
 			(n, of) => {
 				if (n !== counted) localStorage.setItem(STORE, JSON.stringify([...blades]));
 				counted = n;
@@ -74,7 +75,7 @@
 		width: 100%;
 		height: 124px;
 		pointer-events: none;
-		mix-blend-mode: darken;
+		mix-blend-mode: var(--ink-blend);
 	}
 	/* In the gap between the columns, over the grass, while the pointer or focus is there. */
 	.count {
@@ -124,6 +125,12 @@
 	button:focus-visible {
 		padding: 0 0.4em;
 		background: var(--paper);
+	}
+	/* At night the tree has the gap, so they stand under the bio. */
+	@media (min-width: 761px) {
+		:global(:root[data-night]) .count {
+			left: 22%;
+		}
 	}
 	/* Phones: the grass is the end of the page, with the words standing over it. */
 	@media (max-width: 760px) {

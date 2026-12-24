@@ -265,6 +265,7 @@
 		width: auto;
 		max-width: 70%;
 		max-height: 300px;
+		filter: var(--art);
 		/* Images are pre-processed to a transparent-background indigo duotone, so
 		   the specimen floats on the page with no frame and needs no filtering. */
 		animation: hero-drift 14s ease-in-out 1.2s infinite;
@@ -291,6 +292,9 @@
 	.film summary:focus-visible {
 		outline: 2px solid var(--blue);
 		outline-offset: 4px;
+	}
+	:global(:root[data-night]) .film video {
+		filter: brightness(0.88); /* photographs and controls: only dimmed */
 	}
 	.film video {
 		display: block;

@@ -4,7 +4,7 @@
 	import { beforeNavigate, afterNavigate, onNavigate } from '$app/navigation';
 	import { PUBLIC_POSTHOG_KEY } from '$env/static/public';
 	import { onMount } from 'svelte';
-	import { paperScript, paperTone } from '$lib/lab/living';
+	import { lightScript, relight } from '$lib/lab/daylight';
 	import { carry } from '$lib/lab/nerve';
 
 	let { children } = $props();
@@ -48,16 +48,10 @@
 		afterNavigate(() => capture('$pageview'));
 	}
 
-	// The paper warms and cools with the time of day, on every page (theme.css holds the default).
+	// The light follows the clock on every page.
 	onMount(() => {
-		const root = document.documentElement;
-		const tone = () => root.style.setProperty('--paper', paperTone(new Date()));
-		tone();
-		const timer = setInterval(tone, 15 * 60e3);
-		return () => {
-			clearInterval(timer);
-			root.style.removeProperty('--paper');
-		};
+		const timer = setInterval(relight, 15 * 60e3);
+		return () => clearInterval(timer);
 	});
 
 	// Crossfade between pages via the View Transitions API (no-op where unsupported). Between the
@@ -79,7 +73,7 @@
 </script>
 
 <svelte:head>
-	{@html `<script>${paperScript()}</script>`}
+	{@html `<script>${lightScript()}</script>`}
 </svelte:head>
 
 <div class="min-h-screen">
@@ -103,5 +97,10 @@
 	:global(::view-transition-group(nerve)),
 	:global(::view-transition-new(nerve)) {
 		animation: none;
+	}
+	/* Night turning to day, or back (daylight.ts). */
+	:global([data-turning]::view-transition-old(root)),
+	:global([data-turning]::view-transition-new(root)) {
+		animation-duration: var(--motion-enter);
 	}
 </style>

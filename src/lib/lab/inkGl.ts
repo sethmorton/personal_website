@@ -47,6 +47,9 @@ export type Sheet = {
 	boost: number[];
 	paper: number[];
 	pal: number[][];
+	/** Light ink on dark paper: signals, new growth and the soma glow `gold`. */
+	night: boolean;
+	gold: number[];
 };
 /** The slow current: how strong, its own clock (ms), and the pointer's ripple in it. */
 export type Current = { gain: number; t: number; x: number; y: number; stir: number };
@@ -72,6 +75,7 @@ export const SWELL = 480; // ms from a hairline at the tip to the fibre's full w
 export const BUD = 260; // ms a dot takes to fill
 export const BLOOM = 420; // ...and an essay's dot
 const WANDER = 5; // plate px a tip strays from its path before it settles
+const COOL = 420; // ms in which new growth stops glowing at night
 const SPAN = 120; // ms by which one curve piece's ends may differ
 
 const WAVES = 12;
@@ -101,7 +105,8 @@ uniform vec3 uPaper;
 `;
 const VERTEX = `${FRAME}
 uniform float uK, uGain, uRing, uAge, uFull, uBoost[6];
-uniform vec3 uPhase, uStir, uPal[17];
+uniform vec3 uPhase, uStir, uPal[17], uGold;
+uniform bool uNight;
 uniform int uHide, uWaves, uMask[${WAVES}];
 uniform vec4 uWave[${WAVES}];
 out vec3 vColor;
@@ -137,6 +142,12 @@ vec3 ink(float a) {
 	float x = clamp(a, 0., 1.) * 16.;
 	int i = min(int(x), 15);
 	return mix(uPal[i], uPal[i + 1], x - float(i));
+}
+// At night what is lifted, what is new and the soma turn gold.
+vec3 glow(vec3 c, float q, float birth, float d) {
+	if (!uNight) return c;
+	float young = exp(-max(uAge - birth, 0.) / ${f(COOL)}), heart = .8 * clamp((90. - d) / 50., 0., 1.);
+	return mix(c, uGold, max(max(min(q * 1.3, 1.), young), heart));
 }
 float easeOut(float u) { return 1. - (1. - u) * (1. - u); }
 const vec4 NOWHERE = vec4(2, 2, 0, 1);
@@ -195,7 +206,7 @@ void main() {
 	float i = min(1., along(aC.x, aF.y, aC.y, t) * (.6 + .4 * g));
 	i += (1. - i) * .85 * q;
 	float lw = max(w, .7);
-	vColor = ink(min(1., i * w / lw));
+	vColor = glow(ink(min(1., i * w / lw)), q, to, mix(aC.z, aC.w, t));
 	lw *= uFull * (.22 + .78 * easeOut(clamp((uAge - to) / ${f(SWELL)}, 0., 1.)));
 	if (uLine) {
 		vColor = mix(uPal[16], aC.x > .5 ? uInked : uPale, uTint);
@@ -235,7 +246,7 @@ void main() {
 	float q = lift(aB.x, mask);
 	float bud = clamp((uAge - aC) / (essay ? ${f(BLOOM)} : ${f(BUD)}), 0., 1.);
 	vR = aA.z * uK * uFull * (1. + .5 * q) * easeOut(bud) * uDpr;
-	vColor = ink(aA.w + (1. - aA.w) * q);
+	vColor = essay && uNight ? uGold : glow(ink(aA.w + (1. - aA.w) * q), q, aC, aB.x);
 	vAt = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.) * (vR + 1.);
 	vec2 p = essay ? aA.xy : sway(stray(aA.xy, aC), aB.y);
 	gl_Position = place(uAt + p + vAt / uDpr);
@@ -485,6 +496,8 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 				gl.uniform1f(u('uAge'), age);
 				gl.uniform1f(u('uFull'), full);
 				gl.uniform3fv(u('uPal'), pal);
+				gl.uniform3fv(u('uGold'), s.gold);
+				gl.uniform1i(u('uNight'), s.night ? 1 : 0);
 				gl.uniform1fv(u('uBoost'), s.boost);
 				gl.uniform1f(u('uGain'), current.gain);
 				gl.uniform3fv(u('uPhase'), phase);
@@ -505,7 +518,8 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 					// Solid beads: the fibres running into them must not show through as stripes.
 					gl.blendEquation(gl.FUNC_ADD);
 				} else {
-					gl.blendEquation(clear ? gl.FUNC_ADD : gl.MIN); // the darker shows where fibres cross
+					// Where fibres cross, the darker shows, or the lighter at night.
+					gl.blendEquation(clear ? gl.FUNC_ADD : s.night ? gl.MAX : gl.MIN);
 					gl.uniform1i(u('uClear'), clear ? 1 : 0);
 					if (line) {
 						gl.uniform1f(u('uWidth'), line.width);

@@ -341,21 +341,20 @@ export function tps(src: number[][], dst: number[][]): Warp {
 }
 
 /**
- * TPS where each listed cell ([x, y, radius] in src units) moves as a rigid similarity with
- * scale k to where the plain warp sends its centre: somata stay round and arbors keep their
- * proportions, so only the space between cells stretches.
+ * TPS where each listed cell ([x, y, radius, turn] in src units and radians) moves as a rigid
+ * similarity with scale k to where the plain warp sends its centre: somata stay round and
+ * arbors keep their proportions, so only the space between cells stretches.
  */
 export function rigidTps(src: number[][], dst: number[][], cells: number[][], k: number): Warp {
 	const base = tps(src, dst),
 		s = [...src],
 		d = [...dst];
-	for (const [cx, cy, r] of cells) {
+	for (const [cx, cy, r, turn = 0] of cells) {
 		const [X, Y] = base(cx, cy);
 		for (let a = 0; a < 6; a++) {
-			const c = Math.cos((a * Math.PI) / 3) * r,
-				sn = Math.sin((a * Math.PI) / 3) * r;
-			s.push([cx + c, cy + sn]);
-			d.push([X + c * k, Y + sn * k]);
+			const t = (a * Math.PI) / 3;
+			s.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]);
+			d.push([X + Math.cos(t + turn) * r * k, Y + Math.sin(t + turn) * r * k]);
 		}
 	}
 	return tps(s, d);

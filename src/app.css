@@ -232,6 +232,10 @@ button:focus-visible {
 		background: var(--plate) center / contain no-repeat;
 		mix-blend-mode: multiply;
 	}
+	:root[data-night] .illustrated-entry > a::after {
+		filter: var(--art);
+		mix-blend-mode: var(--art-blend);
+	}
 	.illustrated-entry .entry-link svg {
 		display: none;
 	}

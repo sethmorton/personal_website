@@ -1,5 +1,6 @@
 // Where the ink plate goes on the homepage: measures the live layout (reads only) and says how
 // to bend the plate so the soma, the five axon dots and the drawing's empty zones land on it.
+// At night the same plate is stood upright, a tree in the gap between the columns.
 
 import { SOMA } from './ink';
 import type { PlateMeta, PlateWarp } from './plate.worker';
@@ -106,6 +107,78 @@ export function fitPage(
 	};
 	return { w, h, k: h / H, warp };
 }
+
+/**
+ * The tree: places on the plate, and where each goes. Across, 0..1 is the gap the crown has;
+ * up, 0..1 is from the soma to the first essay's dot, and down to -1 the foot of the page.
+ */
+const TREE = [
+	[560, 625, 0.46, 0.2], // where the trunk forks
+	[590, 515, 0.32, 0.36],
+	[610, 400, 0.05, 0.5], // the crown's outer twigs, from the lowest round to the top
+	[720, 310, 0.12, 0.78],
+	[800, 235, 0.44, 0.97],
+	[830, 500, 0.7, 0.56],
+	[840, 830, 0.9, 0.08],
+	[680, 740, 0.82, 0.13],
+	[490, 790, 0.7, -0.45], // the branch that comes down again
+	[600, 840, 1, -1.3],
+	[95, 520, -0.6, -1.5], // the roots, from left to right
+	[0, 640, -0.3, -2],
+	[60, 800, 0.2, -2.4],
+	[180, 970, 0.7, -2.1]
+];
+const TURN = (-68 * Math.PI) / 180; // the cell body leans over by this much to stand
+
+/** The plate stood upright on `soma`, its crown between `left` and `right`, px from the origin. */
+function treeWarp(soma: Pt, dots: Pt[], left: number, right: number, h: number, meta: PlateMeta) {
+	const top = soma[1] - dots[0][1],
+		deep = h - soma[1];
+	return {
+		src: [SOMA, ...meta.plateDots, ...TREE.map(([x, y]) => [x, y])],
+		dst: [
+			soma,
+			...dots,
+			...TREE.map(([, , u, v]) => [left + (right - left) * u, soma[1] - v * (v > 0 ? top : deep)])
+		],
+		cells: [[...SOMA, 60, TURN]]
+	};
+}
+
+/** The middle of the place the seed falls to (+page.svelte), where the tree has its soma. */
+function seedAt(home: HTMLElement, origin: DOMRect): Pt {
+	const r = home.querySelector('[data-seed]')!.getBoundingClientRect();
+	return [r.left + r.width / 2 - origin.left, r.top + r.height / 2 - origin.top];
+}
+
+/** Night, wide screens: the tree grows between the columns. */
+export function fitTree(meta: PlateMeta, home: HTMLElement, essays: HTMLElement[]): Fit {
+	const box = home.getBoundingClientRect();
+	const intro = home.querySelector('[data-intro]')!.getBoundingClientRect();
+	const dots = dotsBeside(essays, box);
+	const h = home.clientHeight;
+	const left = intro.right - box.left + 24;
+	const warp = treeWarp(seedAt(home, box), dots, left, dots[0][0], h, meta);
+	return { w: home.clientWidth, h, k: h / meta.H, warp };
+}
+
+/** Night, phones: the tree stands in the masthead beside the name. */
+export function fitSapling(meta: PlateMeta, home: HTMLElement, canvas: HTMLElement): Fit {
+	const w = canvas.clientWidth,
+		h = canvas.clientHeight;
+	const dots = SAPLING.map(([x, y]): Pt => [x * w, y * h]);
+	const soma = seedAt(home, canvas.getBoundingClientRect());
+	const warp = treeWarp(soma, dots, 0.55 * w, 0.95 * w, h, meta);
+	return { w, h, k: (0.7 * h) / meta.H, warp };
+}
+/** Where the sapling's five limbs end, as parts of the masthead. */
+const SAPLING = [
+	[0.84, 0.04],
+	[0.92, 0.18],
+	[0.96, 0.33],
+	[0.96, 0.49],
+	[0.95, 0.64]
+];
 
 /** Every line of `[data-text]` in `home` that reaches into `canvas`, [x, y, w, h] on it. */
 export function textBoxes(home: HTMLElement, canvas: HTMLElement) {

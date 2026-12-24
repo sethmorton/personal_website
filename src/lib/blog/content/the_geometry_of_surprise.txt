@@ -84,7 +84,7 @@ There's an obvious pushback: in modern neural networks, the loss is scalar, but 
 
 The scalar reward decides *if* the system learns from an experience. The gradients decide *how*. The "if" comes first, and that question is answered with one number. Two experiences that score the same on that number get the same priority, even if one is noise and the other is genuine novelty. By the time the optimizer starts distributing gradients, the system has already chosen what to pay attention to, and the structure of surprise played no part in that choice.
 
-<div align="center"> <img src="/spectrogram_comparison.png" alt="Spectrogram comparison of static noise and structured audio" border="0" width="520" /> </div>
+<div align="center"> <img class="heatmap" src="/spectrogram_comparison.png" alt="Spectrogram comparison of static noise and structured audio" border="0" width="520" /> </div>
 
 I like to think about it like this: imagine static noise from a radio and a song from a station. If all you measured was total volume, they could look identical. But the signal structure is completely different - one is energy scattered randomly across all frequencies, the other has structure across frequencies, carrying actual information. You distinguish noise from music not by loudness but by pattern.
 
@@ -98,7 +98,7 @@ By geometry, I mean the shape of the error inside the system: where it appears, 
 
 Think of dropping a pebble into a calm pond versus dumping a handful of gravel. The pebble sends out clean, concentric ripples that travel far and take time to dissipate. The gravel kicks up a mess of tiny splashes everywhere that cancel each other out almost instantly. Both disturb the same amount of water, but the pebble's disturbance has shape: it's localized, coherent, and persistent. That's the difference between structured novelty and noise inside a learning system.
 
-<div align="center"> <img src="/ripple_comparison.png" alt="Ripple comparison showing coherent and diffuse disturbances" border="0" width="520" /> </div>
+<div align="center"> <img class="heatmap" src="/ripple_comparison.png" alt="Ripple comparison showing coherent and diffuse disturbances" border="0" width="520" /> </div>
 
 That geometry has at least three dimensions. You can read all three off the pond.
 

@@ -2,6 +2,7 @@
 // same ink. Every blade can be counted, as in Rawls's thought experiment (philosophy page), and
 // a counted one stays gold. It moves in a light wind and parts around the pointer.
 
+import { isNight, onLight } from './daylight';
 import { seeded } from './plateInk';
 
 type Blade = {
@@ -14,10 +15,8 @@ type Blade = {
 	phase: number;
 };
 
-const INK = '#044575'; // the plate's own, darker than the page's --blue
 const TONES = 4;
 const FRAME_MS = 45;
-const GROW_MS = 1700;
 const REACH = 100; // tallest blade, px
 const POP_MS = 1100;
 
@@ -71,12 +70,18 @@ export function mountGrass(
 ) {
 	const g = canvas.getContext('2d')!;
 	const motion = matchMedia('(prefers-reduced-motion: reduce)');
-	const css = getComputedStyle(canvas);
-	const [paper, gold] = ['--paper', '--gold'].map((v) => css.getPropertyValue(v));
-	const tones = Array.from(
-		{ length: TONES },
-		(_, i) => `color-mix(in srgb, ${INK} ${30 + 18 * i}%, ${paper})`
-	);
+	let gold = '',
+		inks: string[] = []; // each tone's, then the aimed blade's and the counted ones'
+	const ink = () => {
+		const css = getComputedStyle(canvas);
+		const [paper, own] = ['--paper', '--grass'].map((v) => css.getPropertyValue(v));
+		gold = css.getPropertyValue('--gold');
+		inks = Array.from(
+			{ length: TONES },
+			(_, i) => `color-mix(in srgb, ${own} ${30 + 18 * i}%, ${paper})`
+		);
+		inks.push(`color-mix(in srgb, ${gold} 70%, ${own})`, gold);
+	};
 	let blades: Blade[] = [];
 	let w = 0,
 		h = 0,
@@ -87,6 +92,9 @@ export function mountGrass(
 		seen = false,
 		aimed = -1,
 		near = false;
+	// At night it is up in time for the seed, from where that lands outwards.
+	const night = isNight(),
+		growMs = night ? 900 : 1700;
 	const start = growIn === null || motion.matches ? -Infinity : performance.now() + growIn;
 	const pointer = { x: -1e4, y: -1e4, push: 0 };
 	const pops: { x: number; y: number; n: number; at: number }[] = [];
@@ -95,7 +103,7 @@ export function mountGrass(
 		const dpr = Math.min(2, devicePixelRatio || 1);
 		w = canvas.clientWidth;
 		h = canvas.clientHeight;
-		root = w * 0.27;
+		root = w * (night ? 0.475 : 0.27);
 		canvas.width = Math.round(w * dpr);
 		canvas.height = Math.round(h * dpr);
 		g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -127,7 +135,7 @@ export function mountGrass(
 
 	function draw(now: number) {
 		const t = now / 1000;
-		const age = (now - start) / GROW_MS;
+		const age = (now - start) / growMs;
 		g.clearRect(0, 0, w, h);
 		const beds: { path: Path2D; rib: Path2D }[] = Array.from({ length: TONES + 2 }, () => ({
 			path: new Path2D(),
@@ -150,7 +158,6 @@ export function mountGrass(
 			rib.moveTo(b.x, h + 2);
 			rib.quadraticCurveTo(mx, my, x, y);
 		});
-		const inks = [...tones, `color-mix(in srgb, ${gold} 70%, ${INK})`, gold];
 		beds.forEach(({ path, rib }, i) => {
 			g.fillStyle = g.strokeStyle = inks[i];
 			g.globalAlpha = i < TONES ? 0.5 : 0.75;
@@ -257,6 +264,12 @@ export function mountGrass(
 		if (seen) wake();
 	});
 	io.observe(canvas);
+	const relit = () => {
+		ink();
+		draw(performance.now());
+	};
+	onLight.add(relit);
+	ink();
 	const ro = new ResizeObserver(layout);
 	ro.observe(page);
 
@@ -275,6 +288,7 @@ export function mountGrass(
 			clearTimeout(timer);
 			io.disconnect();
 			ro.disconnect();
+			onLight.delete(relit);
 			page.style.cursor = '';
 			page.removeEventListener('pointermove', move);
 			page.removeEventListener('pointerleave', away);

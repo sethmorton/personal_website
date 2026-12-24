@@ -7,6 +7,10 @@
 	--blue: #28617a;
 	--rule: #d8d9df;
 	--gold: #b07a1e;
+	--grass: #044575;
+	--ink-blend: darken; /* drawings on the paper */
+	--art: none; /* filter for pictures made for light paper */
+	--art-blend: normal;
 	--accent-hover: color-mix(in srgb, var(--blue), var(--ink) 20%);
 	--accent-soft: color-mix(in srgb, var(--blue) 6%, var(--paper));
 	--font-display: Georgia, 'Times New Roman', serif;
@@ -28,6 +32,22 @@
 	--motion-fast: 180ms;
 	--motion-enter: 600ms;
 	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* After dark (src/lib/lab/daylight.ts). */
+:root[data-night] {
+	color-scheme: dark;
+	--paper: #0c1a2c;
+	--ink: #e8ebe6;
+	--muted: #a3b1bf;
+	--blue: #93c6dc;
+	--rule: #2c3f55;
+	--gold: #f0b954;
+	--grass: #8fc0a6;
+	--ink-blend: lighten;
+	/* Ink turns light and keeps its hue; the picture's paper, now near black, screens away. */
+	--art: invert(1) hue-rotate(180deg) contrast(1.2) brightness(1.1);
+	--art-blend: screen;
 }
 
 @media (min-width: 1024px) and (min-height: 700px) {

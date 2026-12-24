@@ -42,6 +42,30 @@ export function arrivalBirths({ reach, paths }: Fibres, points: number, since: n
 	return births(at, points);
 }
 
+const LAND = 640; // ms after first paint: the seed is in the grass (`fall` in Seed.svelte)
+/** Ms until the tree may start out of its seed. */
+export const untilLanded = (since: number) => Math.max(0, LAND - since);
+
+/**
+ * The tree, laid out at `xy` with its soma at `foot` (css px): the roots go down at once, while
+ * the shoot follows a little later and goes up as the cell's tips go out by day.
+ */
+export function treeBirths(fibres: Fibres, xy: Float32Array[], foot: number[], since: number) {
+	const [pts, dots] = xy,
+		points = pts.length / 2;
+	const day = arrivalBirths(fibres, points, Math.max(since, LAND));
+	const all = Float32Array.from([...day.pts, ...day.dots], (at, i) => {
+		const [x, y] =
+			i < points
+				? [pts[2 * i], pts[2 * i + 1]]
+				: [dots[2 * (i - points)], dots[2 * (i - points) + 1]];
+		const down = Math.atan2(y - foot[1], Math.abs(x - foot[0])) / (Math.PI / 2);
+		const root = Math.min(1, Math.max(0, 0.5 + 2.5 * down));
+		return at * (1 - 0.45 * root) + 110 * (1 - root);
+	});
+	return births(all, points);
+}
+
 /** The strip is the crown alone: its fibres, at `xy`, set out from where they enter it. */
 export function stripBirths({ reach }: Fibres, xy: Float32Array) {
 	const points = xy.length / 2;

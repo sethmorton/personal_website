@@ -17,6 +17,7 @@ import {
 	type Moment,
 	type Sheet
 } from './inkGl';
+import { isNight } from './daylight';
 import type { Fit } from './fit';
 import type { PlateFailed, PlateMeta, PlateRequest, PlateWarped } from './plate.worker';
 // Content-hashed asset URL, so the ~320 KB trace is cached immutably.
@@ -68,7 +69,29 @@ export const rgb = (css: string) => {
 	const scale = css.startsWith('color(') ? 1 : 255;
 	return (css.match(/[\d.]+(e-?\d+)?/g) ?? []).slice(0, 3).map((v) => Number(v) / scale);
 };
-export const paperColor = () => rgb(getComputedStyle(document.body).backgroundColor);
+
+/** The tree's inks after dark, from the paper up: moonlit where the cell is darkest by day. */
+const NIGHT = ['#0c1a2c', '#1f4b66', '#4b93b5', '#a5d0dc', '#f4f8f1'];
+const GOLD = [0.94, 0.72, 0.33];
+const nightInks = (steps: number) =>
+	Array.from({ length: steps }, (_, i) => {
+		const f = (i / (steps - 1)) * (NIGHT.length - 1),
+			n = Math.min(f | 0, NIGHT.length - 2);
+		const hex = (j: number) => [1, 3, 5].map((c) => parseInt(NIGHT[j].slice(c, c + 2), 16));
+		const to = hex(n + 1);
+		return hex(n).map((v, c) => v + (to[c] - v) * (f - n));
+	});
+/** The page's colours as they are now: the canvases are opaque, so they must be on its paper. */
+function inksNow(pal: number[][]) {
+	const css = getComputedStyle(document.body),
+		night = isNight();
+	return {
+		night,
+		gold: GOLD,
+		pal: night ? nightInks(pal.length) : pal,
+		paper: rgb(css.backgroundColor)
+	};
+}
 
 /** Everything as it is when nothing moves. */
 export const STILL: Moment = {
@@ -88,6 +111,8 @@ export class Surface {
 			dots: true,
 			boost: [1, 1, 1, 1, 1, 1],
 			paper: [1, 1, 1],
+			night: false,
+			gold: GOLD,
 			pal: new Array<number[]>(17).fill([0, 0, 0])
 		}
 	};
@@ -139,11 +164,10 @@ export class Surface {
 		fit: Fit,
 		boxes: number[][],
 		sway: boolean,
-		births?: (xy: Float32Array) => Births | undefined
+		births?: (xy: Float32Array, dotXY: Float32Array) => Births | undefined
 	) {
 		this.plate = plate;
 		this.boxes = boxes;
-		this.stale = true;
 		const layout = (this.asked = JSON.stringify(fit));
 		if (layout !== this.layout || !this.laid) {
 			const { xy, dotXY } = await plate.warp(fit);
@@ -154,9 +178,10 @@ export class Surface {
 		const { meta, points } = plate;
 		const { xy, dotXY } = this.laid;
 		const swaying = sway ? { sway: meta.sway, dotSway: meta.dotSway } : {};
-		this.laid = { xy, dotXY, ...swaying, births: births?.(xy) };
+		this.laid = { xy, dotXY, ...swaying, births: births?.(xy, dotXY) };
 		const { w, h, k } = fit;
-		Object.assign(this.sheet, { w, h, k, pal: meta.pal, dpr: devicePixelRatio || 1 });
+		Object.assign(this.sheet, { w, h, k, ...inksNow(meta.pal), dpr: devicePixelRatio || 1 });
+		this.stale = true;
 		const ink = inkBatch(points.at.length, points.beads.length);
 		this.renderer?.ink('plate', points.fill(ink, points.at, points.beads, this.laid));
 		this.renderer?.halo(boxes);
@@ -176,13 +201,13 @@ export class Surface {
 	}
 
 	private drawStill(canvas: HTMLCanvasElement, f: PlateMeta) {
-		const { w, h, dpr, k, feather, dots, boost } = this.sheet;
+		const { w, h, dpr, k, feather, dots, boost, pal, night } = this.sheet;
 		canvas.width = Math.round(w * dpr);
 		canvas.height = Math.round(h * dpr);
 		const g = canvas.getContext('2d')!,
-			colors = inkColors(f.pal);
+			colors = inkColors(pal);
 		g.scale(dpr, dpr);
-		g.globalCompositeOperation = 'darken';
+		g.globalCompositeOperation = night ? 'lighten' : 'darken';
 		strokePieces(
 			g,
 			colors,

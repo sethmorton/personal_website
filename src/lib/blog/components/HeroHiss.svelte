@@ -205,6 +205,7 @@
 		width: min(190%, 100vw);
 		height: calc(100% + 112px);
 		pointer-events: none;
+		filter: var(--art);
 		/* Soft elliptical sky so the field never shows a rectangular edge. */
 		mask-image: radial-gradient(closest-side, #000 55%, transparent);
 	}
