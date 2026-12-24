@@ -2,6 +2,8 @@
 // through the day, how well worn each essay's path is, and the spines it sprouts when read.
 
 import type { Flat } from './ink';
+import { APART, type Ink } from './inkGl';
+import type { PlateMeta } from './plate.worker';
 
 /** Paper through the day: the hour each tone peaks at, and its RGB. Always light. */
 const TONES: [number, number[]][] = [
@@ -59,7 +61,8 @@ export type Spine = {
 };
 /** Spines an essay's branch can grow at most: enough to see it learn, never a thicket. */
 const CAP = 26;
-const SPROUT_MS = 1100;
+export const SPROUT_MS = 1100;
+const OLD = -1e4; // a spine has its own growth, not the tips' (`Births`)
 
 /**
  * Where each essay's branch sprouts its spines, in the order they appear: seeded per essay
@@ -101,14 +104,12 @@ export function spineSites(f: Flat, termD: number[]): Spine[][] {
 export const spineCount = (v: number) => (v > 0 ? Math.min(CAP, 5 + Math.round(v * (CAP - 5))) : 0);
 
 /**
- * Draws each essay's first spineCount(learned[e]) spines on their segments' current
- * positions `xy` (canvas px; so they sway with their fibre), `k` canvas px per plate px.
- * `born[e]` holds when each shown spine appeared (a new one grows in over SPROUT_MS at `now`;
- * `instant` skips that).
+ * Each essay's first spineCount(learned[e]) spines as instances on their segments at `xy` (css
+ * px, `k` per plate px), swaying with their fibre. `born[e]` holds when each shown spine
+ * appeared (a new one grows in over SPROUT_MS at `now`; `instant` skips that).
  */
-export function drawSpines(
-	ctx: CanvasRenderingContext2D,
-	colors: string[],
+export function spineInk(
+	{ sway }: PlateMeta,
 	sites: Spine[][],
 	born: number[][],
 	learned: number[],
@@ -116,11 +117,10 @@ export function drawSpines(
 	k: number,
 	now: number,
 	instant: boolean
-) {
-	ctx.globalCompositeOperation = 'darken';
-	ctx.lineCap = 'round';
-	ctx.lineWidth = Math.max(1.0, 1.05 * k);
-	const top = colors.length - 1;
+): Ink {
+	const pieces: number[] = [],
+		dots: number[] = [];
+	const wide = Math.max(1, 1.05 * k) / k;
 	sites.forEach((list, e) => {
 		const n = Math.min(list.length, spineCount(learned[e]));
 		let added = 0;
@@ -142,20 +142,17 @@ export function drawSpines(
 				vy = uy * 0.5 + ux * sn;
 			const x = xy[a] + dx * s.t,
 				y = xy[a + 1] + dy * s.t,
-				len = s.len * k * grown;
-			ctx.strokeStyle = ctx.fillStyle = colors[Math.round(s.ink * top)];
-			ctx.beginPath();
-			ctx.moveTo(x, y);
-			ctx.quadraticCurveTo(
-				x + (vx * 0.5 + ux * 0.2) * len,
-				y + (vy * 0.5 + uy * 0.2) * len,
-				x + vx * len,
-				y + vy * len
-			);
-			ctx.stroke();
-			ctx.beginPath();
-			ctx.arc(x + vx * len, y + vy * len, s.bead * k * grown, 0, Math.PI * 2);
-			ctx.fill();
+				len = s.len * k * grown,
+				cx = x + (vx * 0.5 + ux * 0.2) * len,
+				cy = y + (vy * 0.5 + uy * 0.2) * len,
+				tx = x + vx * len,
+				ty = y + vy * len,
+				free = sway[s.seg];
+			// A piece runs between midpoints, so its outer points are the ends mirrored in the middle.
+			pieces.push(2 * x - cx, 2 * y - cy, cx, cy, 2 * tx - cx, 2 * ty - cy, wide, wide);
+			pieces.push(s.ink, s.ink, 0, 0, free, free, free, APART, OLD, OLD, OLD, wide, s.ink);
+			dots.push(tx, ty, s.bead * grown, s.ink, 0, free, APART, 0, OLD);
 		}
 	});
+	return { pieces: Float32Array.from(pieces), dots: Float32Array.from(dots) };
 }

@@ -6,34 +6,27 @@
 
 import { tick } from 'svelte';
 import { selectedWriting } from '$lib/data/writing';
-import type { Flat, Pieces } from './ink';
-import type { Fibres } from './fibres';
+import { APART, inkBatch, type Current, type Ink, type Laid, type Sheet } from './inkGl';
+import { rgb, STILL, theSurface, type Plate } from './surface';
 
-/** One essay's branch as the homepage draws it, in window px. */
+/** One essay's branch as the homepage draws it. */
 export type Branch = {
-	f: Flat;
-	fibres: Fibres;
+	plate: Plate;
 	essay: number;
-	/** Css px per plate px. */
-	k: number;
-	colors: string[];
-	pieces: Pieces;
-	dots: Pieces;
-	xy: Float32Array;
-	dotXY: Float32Array;
-	/** Window position of the drawing's own origin. */
-	x: number;
-	y: number;
+	/** Where the whole drawing is, on a sheet the size of the page, set at its window place. */
+	laid: Laid;
+	sheet: Sheet;
+	current: Current;
 };
 /** The homepage cell (inkNeurons.ts), while it is mounted. */
 export type Cell = {
-	/** Stops drawing essay `e`'s branch and hands it over. */
-	release(e: number): Branch | undefined;
+	/** Stops drawing essay `e`'s branch and hands it over, to leave or to come `back`. */
+	release(e: number, back: boolean): Branch | undefined;
 	/** Draws the whole cell again. */
 	rejoin(): void;
 };
 let cell: Cell | undefined;
-/** Set while a fibre is on its way back to a cell that is not drawn yet. */
+/** Set while a fibre waits to come back to a cell that is not drawn yet. */
 let onCell: (() => void) | undefined;
 
 const MS = 720;
@@ -42,11 +35,10 @@ const SAMPLES = 72;
 
 let stop: (() => void) | undefined; // drops the fibre wherever it is
 
-/** The homepage announces its cell just before first drawing it; the result withdraws it. */
+/** The homepage announces its cell once it is drawn; the result withdraws it. */
 export function cellReady(c: Cell) {
 	cell = c;
 	onCell?.();
-	onCell = undefined;
 	return () => {
 		if (cell === c) cell = undefined;
 	};
@@ -72,8 +64,8 @@ function readMargin() {
 	const read = Number(line.closest<HTMLElement>('.blog-toc')!.dataset.read);
 	return {
 		at,
-		pale: getComputedStyle(line).stroke,
-		ink: getComputedStyle(inked).stroke,
+		pale: rgb(getComputedStyle(line).stroke),
+		ink: rgb(getComputedStyle(inked).stroke),
 		width: parseFloat(getComputedStyle(line).strokeWidth),
 		/** The part of the line, from its top, that reading has inked. */
 		unread: 1 - clamp(read / total),
@@ -85,12 +77,14 @@ type Margin = NonNullable<ReturnType<typeof readMargin>>;
 const flipped = (m: Margin): Margin => ({ ...m, at: m.at.toReversed(), flip: true });
 
 /** The branch's own line, smoothed through its stipple: SAMPLES + 1 window px points. */
-function homeLine({ f, fibres, essay, xy, dotXY, x, y }: Branch) {
+function homeLine({ plate, essay, laid, sheet: { x, y } }: Branch) {
+	const { fibres, w } = plate.meta;
 	const path = fibres.paths[essay],
-		points = f.w.length;
-	const raw = Array.from(path, (i) =>
-		i < points ? [xy[2 * i], xy[2 * i + 1]] : [dotXY[2 * (i - points)], dotXY[2 * (i - points) + 1]]
-	);
+		{ xy, dotXY } = laid;
+	const raw = Array.from(path, (i) => {
+		const j = i - w.length;
+		return j < 0 ? [xy[2 * i], xy[2 * i + 1]] : [dotXY[2 * j], dotXY[2 * j + 1]];
+	});
 	const foot = Array.from(path, (i) => fibres.foot[i]);
 	const last = raw.length - 1;
 	return Array.from({ length: SAMPLES + 1 }, (_, n) => {
@@ -138,71 +132,123 @@ function place(m: Margin, mid: number, s: number, x: number, y: number, p: numbe
 	];
 }
 
-/**
- * Draws the fibre at `p`: 0 is the branch exactly as the homepage draws it, 1 the margin's.
- * `out` is whether it is leaving the homepage. Returns the line it follows.
- */
-function draw(
-	ctx: CanvasRenderingContext2D,
-	b: Branch,
-	home: number[][],
-	m: Margin,
-	p: number,
-	out: boolean
-) {
-	const { f, fibres, xy, dotXY, colors } = b;
-	const mid = (home[0][1] + home[SAMPLES][1]) / 2;
-	const line = home.map(([x, y], n) => place(m, mid, n / SAMPLES, x, y, p, out));
-	ctx.clearRect(0, 0, innerWidth, innerHeight);
-	ctx.lineCap = ctx.lineJoin = 'round';
-	const stroke = (from: number, to: number, color: string) => {
-		ctx.strokeStyle = color;
-		ctx.beginPath();
-		for (let n = from; n <= to; n++) ctx.lineTo(line[n][0], line[n][1]);
-		ctx.stroke();
-	};
-	ctx.lineWidth = m.width * smooth(0, 0.35, p);
-	const tint = smooth(0.6, 1, p),
-		turn = Math.round(m.unread * SAMPLES);
-	if (p > 0 && tint < 1) stroke(0, SAMPLES, colors[colors.length - 1]);
-	ctx.globalAlpha = tint;
-	if (tint > 0) stroke(0, SAMPLES, m.pale);
-	if (tint > 0 && turn < SAMPLES)
-		stroke(m.flip ? 0 : turn, m.flip ? SAMPLES - turn : SAMPLES, m.ink);
-	ctx.globalAlpha = 1;
+/** The margin nerve's line through `line`, inked as far as it has been read. */
+function lineInk(line: number[][], { unread, flip }: Margin, out: Ink) {
+	const turn = Math.round(unread * SAMPLES);
+	line.forEach((at, n) => {
+		const before = line[Math.max(n - 1, 0)],
+			after = line[Math.min(n + 1, SAMPLES)];
+		const inked = turn < SAMPLES && (flip ? n <= SAMPLES - turn : n >= turn) ? 1 : 0;
+		const row = [
+			...before,
+			...at,
+			...after,
+			1,
+			1,
+			inked,
+			inked,
+			0,
+			0,
+			0,
+			0,
+			0,
+			APART,
+			0,
+			0,
+			0,
+			1,
+			inked
+		];
+		out.pieces.set(row, n * row.length);
+	});
+	return out;
+}
 
-	const left = 1 - smooth(0.04, 0.45, p); // of the twigs, the swellings and the stipple
-	if (left <= 0) return line;
-	const at = (i: number, x: number, y: number) => place(m, mid, fibres.foot[i], x, y, p, out);
-	ctx.globalCompositeOperation = 'darken';
-	for (const [key, list] of b.pieces) {
-		ctx.strokeStyle = colors[key >> 10];
-		ctx.lineWidth = ((key & 1023) / 8) * left;
-		ctx.beginPath();
-		for (let n = 0; n < list.length; n += 3) {
-			// Where a twig from one side meets one from another they part, or they would stretch.
-			if (Math.abs(fibres.foot[list[n]] - fibres.foot[list[n + 2]]) > 0.1) continue;
-			const [q0, q1, q2] = [list[n], list[n + 1], list[n + 2]].map((i) =>
-				at(i, xy[2 * i] + b.x, xy[2 * i + 1] + b.y)
-			);
-			ctx.moveTo((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2);
-			ctx.quadraticCurveTo(q1[0], q1[1], (q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2);
+/**
+ * Lifts branch `b` onto the nerve's canvas. The result draws it at `p` on its way to margin `m`:
+ * 0 is the branch exactly as the homepage draws it, 1 the margin's line. `out` is whether it is
+ * leaving the homepage. It returns the line the fibre follows, in window px.
+ */
+function carrier({ plate, essay, laid, sheet, current }: Branch, home: number[][]) {
+	const { meta, points } = plate,
+		{ foot } = meta.fibres,
+		surface = theSurface('nerve');
+	// Palest first: the darker shows where fibres cross.
+	const all = points.at.filter((i) => meta.b[i] === essay).sort((p, q) => meta.a[p] - meta.a[q]),
+		beads = points.beads.filter((j) => meta.dots[j * 7 + 6] === essay);
+	// Where a twig from one side meets one from another they part, or they would stretch.
+	const own = all.filter((i) => {
+		const [p, q] = points.near(i);
+		return Math.abs(foot[p] - foot[q]) <= 0.1;
+	});
+	const touched = [...new Set([...all].flatMap((i) => [i, ...points.near(i)]))];
+	const sway = laid.sway && meta.sway.slice(),
+		dotSway = laid.dotSway && meta.dotSway.slice();
+	const moved: Laid = { xy: laid.xy.slice(), dotXY: laid.dotXY.slice(), sway, dotSway };
+	const batch = {
+		whole: inkBatch(all.length, beads.length),
+		own: inkBatch(own.length, beads.length)
+	};
+	const line = inkBatch(SAMPLES + 1, 0);
+	const mid = (home[0][1] + home[SAMPLES][1]) / 2;
+	Object.assign(surface.sheet, sheet, { w: innerWidth, h: innerHeight });
+
+	return (m: Margin, p: number, out: boolean) => {
+		const full = 1 - smooth(0.04, 0.45, p); // of the twigs, the swellings and the stipple
+		if (full > 0) {
+			const move = (from: Float32Array, to: Float32Array, i: number, s: number) => {
+				const [x, y] = [from[2 * i] + sheet.x, from[2 * i + 1] + sheet.y];
+				const [X, Y] = place(m, mid, s, x, y, p, out);
+				to[2 * i] = X - sheet.x;
+				to[2 * i + 1] = Y - sheet.y;
+			};
+			for (const i of touched) {
+				move(laid.xy, moved.xy, i, foot[i]);
+				if (sway) sway[i] = meta.sway[i] * full;
+			}
+			for (const j of beads) {
+				move(laid.dotXY, moved.dotXY, j, foot[meta.w.length + j]);
+				if (dotSway) dotSway[j] = meta.dotSway[j] * full;
+			}
+			const [at, ink] = p > 0 ? [own, batch.own] : [all, batch.whole];
+			surface.ink('plate', points.fill(ink, at, beads, moved));
 		}
-		ctx.stroke();
-	}
-	ctx.globalCompositeOperation = 'source-over';
-	for (const [key, list] of b.dots) {
-		ctx.fillStyle = colors[key];
-		ctx.beginPath();
-		for (const j of list) {
-			const [x, y] = at(j + f.w.length, dotXY[2 * j] + b.x, dotXY[2 * j + 1] + b.y),
-				r = f.dots[j * 7 + 2] * b.k * left;
-			ctx.moveTo(x + r, y);
-			ctx.arc(x, y, r, 0, Math.PI * 2);
-		}
-		ctx.fill();
-	}
-	return line;
+		const course = home.map(([x, y], n) => place(m, mid, n / SAMPLES, x, y, p, out));
+		const on = course.map(([x, y]) => [x - sheet.x, y - sheet.y]);
+		surface.ink('line', lineInk(on, m, line));
+		const width = m.width * smooth(0, 0.35, p);
+		const { pale, ink } = m;
+		surface.draw({
+			...STILL,
+			current,
+			full,
+			line: p > 0 ? { width, pale, ink, tint: smooth(0.6, 1, p) } : undefined
+		});
+		return course;
+	};
+}
+
+/** The nerve in margin `m`, lifted off its page before the cell it returns to is there. */
+function drawMargin(m: Margin) {
+	const surface = theSurface('nerve');
+	const place = { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1, x: 0, y: 0 };
+	Object.assign(surface.sheet, place, { feather: 0 });
+	surface.ink('line', lineInk(m.at, m, inkBatch(SAMPLES + 1, 0)));
+	const { width, pale, ink } = m;
+	surface.draw({ ...STILL, full: 0, line: { width, pale, ink, tint: 1 } });
+}
+
+let prepared = false;
+/** Gets the nerve's canvas ready ahead of time, so that following an essay does not wait for it. */
+export function prepare() {
+	if (prepared || stop) return;
+	prepared = true;
+	const m = {
+		at: Array.from({ length: SAMPLES + 1 }, () => [0, 0]),
+		pale: [0, 0, 0],
+		ink: [0, 0, 0]
+	};
+	drawMargin({ ...m, width: 1, unread: 1, flip: false });
 }
 
 /**
@@ -224,14 +270,8 @@ function wordsAhead(out: boolean) {
  * then `near` its place in the margin.
  */
 function lift(state: 'out' | 'back') {
-	const canvas = document.createElement('canvas'),
-		dpr = devicePixelRatio || 1;
+	const { canvas } = theSurface('nerve');
 	canvas.className = 'nerve';
-	canvas.setAttribute('aria-hidden', 'true');
-	canvas.width = Math.round(innerWidth * dpr);
-	canvas.height = Math.round(innerHeight * dpr);
-	const ctx = canvas.getContext('2d')!;
-	ctx.scale(dpr, dpr);
 	document.body.append(canvas);
 	document.documentElement.dataset.nerve = state;
 	let raf = 0;
@@ -251,6 +291,7 @@ function lift(state: 'out' | 'back') {
 	/** Moves the fibre from one page's place for it to the other's, then lets that page have it. */
 	const fly = (b: Branch, margin: Margin, out: boolean) => {
 		const home = homeLine(b),
+			draw = carrier(b, home),
 			m = home[0][1] < home[SAMPLES][1] ? flipped(margin) : margin,
 			words = wordsAhead(out),
 			state = document.documentElement.dataset;
@@ -261,16 +302,16 @@ function lift(state: 'out' | 'back') {
 			if (u >= 1) return drop();
 			// Sections may start to bud where the line already lies.
 			if (out && u > 0.72) state.nerve = 'near';
-			const line = draw(ctx, b, home, m, out ? u : 1 - u, out);
+			const line = draw(m, out ? u : 1 - u, out);
 			const over = ([x, y]: number[]) =>
 				words && x > words.left && x < words.right && y > words.top && y < words.bottom;
 			if (state.nerve !== 'near' && !line.some(over)) state.nerve = 'clear';
 			raf = requestAnimationFrame(step);
 		};
-		draw(ctx, b, home, m, out ? 0 : 1, out);
+		draw(m, out ? 0 : 1, out);
 		raf = requestAnimationFrame(step);
 	};
-	return { ctx, drop, fly };
+	return { drop, fly };
 }
 
 /**
@@ -283,13 +324,15 @@ export function carry(from?: string, to?: string) {
 	if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 	const essay = (path?: string) => selectedWriting.findIndex((w) => w.href === path);
 	if (from === '/' && to !== '/') {
-		const branch = essay(to) < 0 ? undefined : cell?.release(essay(to));
+		if (essay(to) < 0 || !theSurface('nerve').alive) return;
+		const branch = cell?.release(essay(to), false);
 		if (!branch) return;
-		const { ctx, drop, fly } = lift('out');
+		const { drop, fly } = lift('out');
 		stop = drop;
-		// Until there is a margin to go to, any will do: at p = 0 none of it shows.
-		const at = Array.from({ length: SAMPLES + 1 }, () => [0, 0]);
-		draw(ctx, branch, at, { at, pale: '', ink: '', width: 0, unread: 1, flip: false }, 0, true);
+		// Until there is a margin to go to, its own place will do: at p = 0 none of it shows.
+		const at = homeLine(branch);
+		const still = { at, pale: [0, 0, 0], ink: [0, 0, 0], width: 0, unread: 1, flip: false };
+		carrier(branch, at)(still, 0, true);
 		const arrive = async () => {
 			await tick();
 			if (stop !== drop) return;
@@ -302,33 +345,21 @@ export function carry(from?: string, to?: string) {
 	if (to === '/' && essay(from) >= 0) {
 		const margin = readMargin();
 		if (!margin) return;
-		const { ctx, drop, fly } = lift('back');
+		if (!theSurface('nerve').alive) return;
+		const { drop, fly } = lift('back');
 		stop = drop;
-		ctx.lineCap = ctx.lineJoin = 'round';
-		ctx.lineWidth = margin.width;
-		const turn = Math.round(margin.unread * SAMPLES);
-		for (const [first, color] of [
-			[0, margin.pale],
-			[turn, margin.ink]
-		] as const) {
-			ctx.strokeStyle = color;
-			ctx.beginPath();
-			if (first < SAMPLES) for (const [x, y] of margin.at.slice(first)) ctx.lineTo(x, y);
-			ctx.stroke();
-		}
-		const taken = new Promise<void>((resolve) => {
-			onCell = () => {
-				const branch = cell!.release(essay(from));
-				if (branch) fly(branch, margin, false);
-				else drop();
-				resolve();
-			};
-		});
+		drawMargin(margin);
 		// The homepage waits a moment for its cell, so the line always has somewhere to go.
 		const arrive = async () => {
-			const late = new Promise((r) => setTimeout(r, 450));
-			await Promise.race([taken, late]);
-			if (onCell && stop === drop) drop();
+			if (!cell)
+				await new Promise<void>((r) => {
+					onCell = r;
+					setTimeout(r, 450);
+				});
+			if (stop !== drop) return;
+			const branch = cell?.release(essay(from), true);
+			if (branch) fly(branch, margin, false);
+			else drop();
 		};
 		return { arrive, drop };
 	}

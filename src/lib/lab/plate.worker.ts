@@ -1,18 +1,11 @@
-// Paints the static ink plate off the main thread. It fetches and decodes the trace once,
-// sends the per-point attributes the overlay needs, and for every layout warps each point
-// once (thin-plate spline), draws the plate into an OffscreenCanvas and hands back the
-// bitmap plus the warped points.
+// Prepares the ink plate off the main thread. It fetches and decodes the trace once, sends the
+// per-point attributes the drawing needs, and for every layout warps each point once
+// (thin-plate spline).
 
 import {
-	clearPaper,
 	decode,
-	dotPieces,
-	fillDots,
 	flatten,
-	inkColors,
-	pieces,
 	rigidTps,
-	strokePieces,
 	swayWeights,
 	type Flat,
 	type Packed,
@@ -27,26 +20,8 @@ export type PlateWarp =
 	| { x0: number; y0: number };
 export type PlateRequest =
 	| { type: 'load'; url: string }
-	| {
-			type: 'paint';
-			id: number;
-			w: number;
-			h: number;
-			dpr: number;
-			/** Canvas px per plate px. */
-			k: number;
-			warp: PlateWarp;
-			/** Fade this many px at the top and bottom into the paper (phone figure), or 0. */
-			feather: number;
-			/** Text line boxes [x, y, w, h] in canvas px to keep clear of ink. */
-			halo: number[][];
-			/** Width multiplier per main-cell terminal 0..4 and 5 (other fibres). */
-			boost: number[];
-			/** Leave out everything that sways: the overlay draws it, moving. */
-			sway: boolean;
-			/** Draw the five essay dots (phones leave them out: the essays sit below the figure). */
-			terminals: boolean;
-	  };
+	/** `k`: css px per plate px. */
+	| { type: 'warp'; id: number; k: number; warp: PlateWarp };
 /**
  * The flattened plate plus each essay dot (plate px) and its distance along the fibres from
  * the soma, how freely each point (`sway`) and dot (`dotSway`) may move, and how the fibres
@@ -64,17 +39,10 @@ export type PlateMeta = Flat & {
 };
 /** The trace could not be fetched or read. */
 export type PlateFailed = { type: 'failed' };
-export type PlatePainted = {
-	type: 'plate';
-	id: number;
-	bitmap: ImageBitmap;
-	xy: Float32Array;
-	dotXY: Float32Array;
-};
+/** Every stroke point and dot in css px. */
+export type PlateWarped = { type: 'warped'; id: number; xy: Float32Array; dotXY: Float32Array };
 
 let trace: Trace | undefined;
-let meta: PlateMeta | undefined;
-let colors: string[] = [];
 
 addEventListener('message', async (e: MessageEvent<PlateRequest>) => {
 	const m = e.data;
@@ -92,8 +60,7 @@ addEventListener('message', async (e: MessageEvent<PlateRequest>) => {
 			...t.strokes.flatMap((s) => s.pts.map((v, i) => v * (i % 2 ? t.H : t.W))),
 			...t.dots.flatMap(([x, y]) => [x * t.W, y * t.H])
 		]);
-		colors = inkColors(t.pal);
-		meta = {
+		const meta: PlateMeta = {
 			type: 'meta',
 			W: t.W,
 			H: t.H,
@@ -107,9 +74,8 @@ addEventListener('message', async (e: MessageEvent<PlateRequest>) => {
 		postMessage(meta);
 		return;
 	}
-	const t = trace,
-		f = meta;
-	if (!t || !f) return;
+	const t = trace;
+	if (!t) return;
 	const { warp, k } = m;
 	const map: Warp =
 		'src' in warp
@@ -126,20 +92,6 @@ addEventListener('message', async (e: MessageEvent<PlateRequest>) => {
 	const dotXY = new Float32Array(t.dots.length * 2);
 	t.dots.forEach(([x, y], i) => dotXY.set(map(x * t.W, y * t.H), i * 2));
 
-	const canvas = new OffscreenCanvas(Math.round(m.w * m.dpr), Math.round(m.h * m.dpr));
-	const g = canvas.getContext('2d')!;
-	g.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
-	g.globalCompositeOperation = 'darken';
-	strokePieces(
-		g,
-		colors,
-		pieces(f, k, m.boost, (i) => !m.sway || f.sway[i] === 0),
-		xy
-	);
-	const still = (j: number) => (!m.sway || f.dotSway[j] === 0) && (m.terminals || f.term[j] < 0);
-	fillDots(g, colors, dotPieces(f, still), f.dots, dotXY, k);
-	clearPaper(g, m.w, m.h, m.halo, m.feather);
-	const bitmap = canvas.transferToImageBitmap();
-	const done: PlatePainted = { type: 'plate', id: m.id, bitmap, xy, dotXY };
-	postMessage(done, { transfer: [bitmap, xy.buffer, dotXY.buffer] });
+	const done: PlateWarped = { type: 'warped', id: m.id, xy, dotXY };
+	postMessage(done, { transfer: [xy.buffer, dotXY.buffer] });
 });

@@ -99,7 +99,7 @@ async function setup(P) {
 		bg.fillText(line, nameX, baseline * S);
 	}
 
-	// Calcium-transient fronts as on the homepage (inkNeurons.ts), periodic over P so the loop is seamless.
+	// Calcium-transient fronts as on the homepage (inkGl.ts), periodic over P so the loop is seamless.
 	const RISE = 60,
 		TAIL = 420,
 		SPAN = 4 * TAIL;

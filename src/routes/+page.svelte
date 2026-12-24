@@ -13,8 +13,8 @@
 	// to: a loaded page is already in the document when this runs.
 	const arriving = !browser || !!document.querySelector('main.arriving');
 	let home: HTMLElement;
-	let base: HTMLCanvasElement;
-	let overlay: HTMLCanvasElement;
+	let figure: HTMLElement;
+	let branches: HTMLElement;
 	let ink: ReturnType<typeof mountInk> | undefined;
 
 	const essayHover = (e: PointerEvent | FocusEvent, on: boolean) => {
@@ -25,7 +25,7 @@
 	const enter = (e: PointerEvent | FocusEvent) => essayHover(e, true);
 	const leave = (e: PointerEvent | FocusEvent) => essayHover(e, false);
 	onMount(() => {
-		ink = mountInk({ home, base, overlay, related: RELATED });
+		ink = mountInk({ home, figure, branches, related: RELATED });
 		return () => ink?.destroy();
 	});
 </script>
@@ -42,8 +42,7 @@
 </svelte:head>
 
 <main class="home" class:arriving bind:this={home}>
-	<canvas bind:this={base} class="ink" aria-hidden="true"></canvas>
-	<canvas bind:this={overlay} class="ink" aria-hidden="true"></canvas>
+	<div bind:this={figure} class="ink"></div>
 	<div class="content">
 		<section class="intro" data-intro aria-labelledby="name">
 			<header>
@@ -110,8 +109,7 @@
 		</section>
 
 		<section class="writing" aria-labelledby="writing-label">
-			<canvas class="branches" aria-hidden="true"></canvas>
-			<canvas class="branches" aria-hidden="true"></canvas>
+			<div bind:this={branches} class="branches"></div>
 			<div class="writing-heading" data-text>
 				<h2 id="writing-label">Selected writing</h2>
 				<a href="/blog"
@@ -367,7 +365,7 @@
 		color: color-mix(in srgb, var(--ink) calc(var(--lit, 0) * 100%), var(--blue));
 	}
 	/* This ring surrounds the existing canvas terminal, centered exactly 20px left and level
-	   with the middle of the title's first line (half its 1.25 line-height; see inkNeurons). */
+	   with the middle of the title's first line (half its 1.25 line-height; see fit.ts). */
 	.essay-title::before {
 		content: '';
 		position: absolute;

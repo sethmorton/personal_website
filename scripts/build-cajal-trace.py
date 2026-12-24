@@ -30,14 +30,14 @@ PAL = [[247, 245, 236], [224, 229, 226], [207, 218, 219], [190, 207, 212], [174,
        [77, 128, 159], [62, 116, 151], [46, 105, 144], [30, 93, 136], [12, 82, 128],
        [4, 69, 117], [0, 53, 102]]
 F = 3  # working raster: plate px * F
-SOMA = (425, 672)  # plate px; must match SOMA in src/lib/lab/inkNeurons.ts
+SOMA = (425, 672)  # plate px; must match SOMA in src/lib/lab/ink.ts
 DOTS = [(961, 172), (961, 324), (961, 486), (961, 636), (961, 766)]  # essay terminals, spaced as the live page sets the titles
 TERMINAL = (6.0, 0.94)  # essay dot radius (plate px) and ink
 CLIP_X = 962  # nothing but the five terminal paths crosses this
 CLEAR = 60  # plate px around each essay dot left to its terminal line alone
 STIPPLE_R = 380  # plate px from the soma: farther thick parts are drawn as strokes
 EASE = 55  # plate px from its dot where each terminal line starts easing into it
-PHONE_CROP = (0, 0.64, 0.12, 0.86)  # x0, x1, y0, y1; must match inkNeurons.ts
+PHONE_CROP = (0, 0.64, 0.12, 0.86)  # x0, x1, y0, y1; must match src/lib/lab/fit.ts
 
 # Source scan (2632x3528 px).
 SRC_SOMA = (1300, 1990)  # nucleus centre

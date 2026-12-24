@@ -86,54 +86,6 @@ export function terminals(b: number): number[] {
 	return b < 8 ? [b] : [0, 1, 2, 3, 4].filter((i) => ((b - 8) >> i) & 1);
 }
 
-/**
- * One fibre group's segments (index of their first point) and dots, each sorted by distance
- * from the soma. Groups 0..4 lead to each terminal, 5 is the rest of the cell, ALL the whole
- * cell once.
- */
-export type FibreGroup = {
-	seg: Uint32Array;
-	d: Float32Array;
-	dot: Uint32Array;
-	dotD: Float32Array;
-};
-export const ALL = 6;
-
-export function fibreGroups(f: Flat): FibreGroup[] {
-	const segs: number[][] = Array.from({ length: ALL + 1 }, () => []);
-	const dots: number[][] = Array.from({ length: ALL + 1 }, () => []);
-	for (let s = 0; s + 1 < f.start.length; s++)
-		for (let i = f.start[s]; i < f.start[s + 1] - 1; i++) {
-			for (const g of terminals(f.b[i])) segs[g].push(i);
-			segs[ALL].push(i);
-		}
-	for (let j = 0; j < f.term.length; j++) {
-		for (const g of terminals(f.dots[j * 7 + 6])) dots[g].push(j);
-		dots[ALL].push(j);
-	}
-	const byD = (list: number[], d: (i: number) => number) => {
-		list.sort((p, q) => d(p) - d(q));
-		return [Uint32Array.from(list), Float32Array.from(list, d)] as const;
-	};
-	return segs.map((list, g) => {
-		const [seg, d] = byD(list, (i) => f.d[i]);
-		const [dot, dotD] = byD(dots[g], (j) => f.dots[j * 7 + 5]);
-		return { seg, d, dot, dotD };
-	});
-}
-
-/** First index of sorted `a` at or above `v`. */
-export function lowerBound(a: Float32Array, v: number) {
-	let lo = 0,
-		hi = a.length;
-	while (lo < hi) {
-		const mid = (lo + hi) >> 1;
-		if (a[mid] < v) lo = mid + 1;
-		else hi = mid;
-	}
-	return lo;
-}
-
 /** The plate's own ink colour at coverage `a` (0 paper .. 1 full ink). */
 export function inkColor(pal: number[][], a: number) {
 	const n = pal.length - 1,
@@ -259,91 +211,19 @@ export function pieces(f: Flat, k: number, boost: number[], pick: (i: number) =>
 	return new Map([...groups].map(([key, list]) => [key, Uint32Array.from(list)]));
 }
 
-// Ambient current: transverse waves [wavelength plate px, period ms, heading deg, amplitude
-// plate px]. Their sum is divergence-free, so neighbouring fibres swirl together, never apart.
-const EDDIES = [
-	[420, 11000, 20, 2.5],
-	[560, 15000, 145, 2],
-	[330, 8500, 260, 1.3]
-].map(([wl, period, deg, amp]) => {
-	const r = (deg * Math.PI) / 180;
-	const kk = (2 * Math.PI) / wl;
-	return {
-		kx: kk * Math.cos(r),
-		ky: kk * Math.sin(r),
-		w: (2 * Math.PI) / period,
-		amp,
-		ux: -Math.sin(r),
-		uy: Math.cos(r)
-	};
-});
-/** Pointer ripple, css px and ms: rings of `amp` push out at `speed` within `reach`, dying over `fade`. */
-export const RIPPLE = { amp: 3, reach: 120, wave: 14, speed: 0.08, fade: 1200 };
-
-/**
- * Moves points `idx` of `from` (canvas px, pairs) into `to` by the slow current at `now` ms
- * plus the ripple around `pointer` (canvas px, and when it last moved), each scaled by its
- * sway `weight` and the overall `gain`. `k` is canvas px per plate px.
- */
-export function swayPoints(
-	from: Float32Array,
-	to: Float32Array,
-	idx: Uint32Array,
-	weight: Float32Array,
-	k: number,
-	now: number,
-	gain: number,
-	pointer: { x: number; y: number; t: number }
-) {
-	const stir = Math.exp(-(now - pointer.t) / RIPPLE.fade);
-	for (const i of idx) {
-		const x = from[2 * i],
-			y = from[2 * i + 1];
-		let dx = 0,
-			dy = 0;
-		for (const e of EDDIES) {
-			const v = e.amp * k * Math.sin((e.kx * x + e.ky * y) / k - e.w * now);
-			dx += v * e.ux;
-			dy += v * e.uy;
-		}
-		if (stir > 0.01) {
-			const rx = x - pointer.x,
-				ry = y - pointer.y,
-				r = Math.hypot(rx, ry) || 1;
-			const v =
-				RIPPLE.amp *
-				stir *
-				Math.exp(-((r / RIPPLE.reach) ** 2)) *
-				Math.sin((r - RIPPLE.speed * now) / RIPPLE.wave);
-			dx += (v * rx) / r;
-			dy += (v * ry) / r;
-		}
-		to[2 * i] = x + gain * weight[i] * dx;
-		to[2 * i + 1] = y + gain * weight[i] * dy;
-	}
-}
-
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /**
  * Strokes batched pieces at `xy` (every stroke point in canvas px, strokes concatenated) in
- * `colors` (inkColors), only those whose point `show` accepts if given. Composite with
- * 'darken' so joints never bead.
+ * `colors` (inkColors). Composite with 'darken' so joints never bead.
  */
-export function strokePieces(
-	ctx: Ctx,
-	colors: string[],
-	batches: Pieces,
-	xy: Float32Array,
-	show?: (i: number) => boolean
-) {
+export function strokePieces(ctx: Ctx, colors: string[], batches: Pieces, xy: Float32Array) {
 	ctx.lineCap = 'round';
 	for (const [key, list] of batches) {
 		ctx.strokeStyle = colors[key >> 10];
 		ctx.lineWidth = (key & 1023) / 8;
 		ctx.beginPath();
 		for (let n = 0; n < list.length; n += 3) {
-			if (show && !show(list[n + 1])) continue;
 			const a = 2 * list[n],
 				b = 2 * list[n + 1],
 				c = 2 * list[n + 2];
@@ -369,8 +249,7 @@ export function dotPieces(f: Flat, pick: (j: number) => boolean): Pieces {
 
 /**
  * Fills batched dots at `dotXY` (canvas px) as solid beads, source-over: under 'darken' the
- * fibres running into them show through as stripes. `k` is canvas px per plate px; `show`
- * filters dots by index if given.
+ * fibres running into them show through as stripes. `k` is canvas px per plate px.
  */
 export function fillDots(
 	ctx: Ctx,
@@ -378,15 +257,13 @@ export function fillDots(
 	batches: Pieces,
 	dots: Float32Array,
 	dotXY: Float32Array,
-	k: number,
-	show?: (j: number) => boolean
+	k: number
 ) {
 	ctx.globalCompositeOperation = 'source-over';
 	for (const [key, list] of batches) {
 		ctx.fillStyle = colors[key];
 		ctx.beginPath();
 		for (const j of list) {
-			if (show && !show(j)) continue;
 			const x = dotXY[2 * j],
 				y = dotXY[2 * j + 1],
 				r = dots[j * 7 + 2] * k;
@@ -395,103 +272,6 @@ export function fillDots(
 		}
 		ctx.fill();
 	}
-}
-
-/** A signal front; distances are plate px along the fibres, `inward` runs from D back to the soma. */
-export type Wave = {
-	groups: number[];
-	t0: number;
-	v: number;
-	inward: boolean;
-	D: number;
-	maxD: number;
-	strength: number;
-	hover: boolean;
-	fadeAt?: number;
-};
-// Calcium-transient shape (GCaMP6f rises in ~50 ms and decays over a few hundred ms).
-const RISE = 60;
-const TAIL = 420;
-const SPAN = 4 * TAIL; // beyond this the front has faded out
-
-/**
- * Draws the segments and dots of each wave's fibre groups inside its travelling front at
- * `now`, darker and thicker than the plate, at `xy` / `dotXY` (canvas px; `k` canvas px per
- * plate px), leaving out the essay dots unless `terminals`. Returns the waves still travelling.
- */
-export function drawWaves(
-	ctx: Ctx,
-	colors: string[],
-	f: Flat,
-	groups: FibreGroup[],
-	waves: Wave[],
-	now: number,
-	k: number,
-	xy: Float32Array,
-	dotXY: Float32Array,
-	terminals: boolean
-) {
-	// Batch segments by quantised ink and width: a few dozen paths per frame, not thousands.
-	const buckets = new Map<number, number[]>();
-	const beads: number[] = [];
-	const top = colors.length - 1;
-	const alive = waves.filter((wv) => {
-		const front = wv.v * (now - wv.t0);
-		const s =
-			wv.strength * (wv.fadeAt === undefined ? 1 : Math.max(0, 1 - (now - wv.fadeAt) / 180));
-		if (s <= 0 || front - wv.v * SPAN > (wv.inward ? wv.D : wv.maxD)) return false;
-		const lo = wv.inward ? wv.D - front : Math.max(0, front - wv.v * SPAN);
-		const hi = wv.inward ? wv.D - front + wv.v * SPAN : Math.min(front, wv.maxD);
-		const shape = (d: number) => {
-			const phi = (front - (wv.inward ? wv.D - d : d)) / wv.v;
-			return phi < 0 ? 0 : s * (1 - Math.exp(-phi / RISE)) * Math.exp(-phi / TAIL);
-		};
-		for (const gi of wv.groups) {
-			const g = groups[gi];
-			for (let j = lowerBound(g.d, lo); j < g.d.length && g.d[j] <= hi; j++) {
-				const q = shape(g.d[j]);
-				if (q < 0.04) continue;
-				const i = g.seg[j];
-				const ink = (f.a[i] + f.a[i + 1]) / 2,
-					// a fixed swell too, so even hairlines show the front
-					width = ((f.w[i] + f.w[i + 1]) / 2) * k * (1 + 1.2 * q) + 0.9 * q;
-				const lw = Math.max(width, 0.7);
-				const key =
-					Math.round(Math.min(1, ((ink + (1 - ink) * 0.85 * q) * width) / lw) * top) * 64 +
-					Math.min(63, Math.round(lw * 4));
-				let list = buckets.get(key);
-				if (!list) buckets.set(key, (list = []));
-				list.push(xy[2 * i], xy[2 * i + 1], xy[2 * i + 2], xy[2 * i + 3]);
-			}
-			for (let j = lowerBound(g.dotD, lo); j < g.dotD.length && g.dotD[j] <= hi; j++) {
-				const q = shape(g.dotD[j]);
-				if (q >= 0.04 && (terminals || f.term[g.dot[j]] < 0)) beads.push(g.dot[j], q);
-			}
-		}
-		return true;
-	});
-	ctx.globalCompositeOperation = 'darken';
-	ctx.lineCap = 'round';
-	for (const [key, list] of buckets) {
-		ctx.strokeStyle = colors[key >> 6];
-		ctx.lineWidth = (key & 63) / 4;
-		ctx.beginPath();
-		for (let n = 0; n < list.length; n += 4) {
-			ctx.moveTo(list[n], list[n + 1]);
-			ctx.lineTo(list[n + 2], list[n + 3]);
-		}
-		ctx.stroke();
-	}
-	for (let n = 0; n < beads.length; n += 2) {
-		const j = beads[n],
-			q = beads[n + 1];
-		const ink = f.dots[j * 7 + 3];
-		ctx.fillStyle = colors[Math.round((ink + (1 - ink) * q) * top)];
-		ctx.beginPath();
-		ctx.arc(dotXY[2 * j], dotXY[2 * j + 1], f.dots[j * 7 + 2] * k * (1 + 0.5 * q), 0, Math.PI * 2);
-		ctx.fill();
-	}
-	return alive;
 }
 
 /**

@@ -1,24 +1,34 @@
-/* What the homepage shows before and while the ink arrives (both ink canvases carry class
-   "ink", the base canvas comes first). Text is server-rendered, so the name and bio are
-   readable throughout, and without scripts or motion all of it is. */
+/* What the homepage shows before and while the ink arrives. Text is server-rendered, so the name
+   and bio are readable throughout, and without scripts or motion all of it is. */
+
+/* The canvases (surface.ts) fill their places. They are opaque, painted on the page's paper. */
+:is(.ink, .branches) canvas {
+	display: block;
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
 
 /* Phones: the figure is a fixed crop of the plate, so a pre-rendered copy
-   (static/ink/phone-figure.webp) appears with the HTML until the live canvas paints. It is
-   dropped then: left under the transparent canvas, its upscaled lossy pixels blur every line.
+   (static/ink/phone-figure.webp) stands in until the canvas covers it.
    scripts/build-cajal-trace.py regenerates it with the trace; rerun it if PHONE_CROP changes. */
 @media (max-width: 760px) {
-	canvas.ink:first-of-type {
-		background: var(--paper);
+	.ink {
+		background: url('/ink/phone-figure.webp') 0 0 / 100% 100% no-repeat;
 	}
-	canvas.ink:first-of-type:not([data-painted]) {
-		background: var(--paper) url('/ink/phone-figure.webp') 0 0 / 100% 100% no-repeat;
+	.ink[data-painted] {
+		background: none;
+	}
+	.ink:not([data-painted]) canvas {
+		opacity: 0;
 	}
 }
 /* ...unless the cell is about to grow there (grow.ts). Further down, each essay is grey until
    its branch reaches it; then its title inks and the ring opens around its dot. */
 @media (max-width: 760px) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-	.arriving canvas.ink:first-of-type {
-		background: var(--paper);
+	.arriving .ink {
+		background: none;
 	}
 	.arriving .essay-title,
 	.arriving .essay-title::before {
@@ -37,28 +47,19 @@
 /* Desktop: the warp depends on the layout, so there is no pre-rendered copy. On arrival the
    ink grows in; otherwise it fades in instead of popping. */
 @media (min-width: 761px) {
-	canvas.ink {
+	.ink:not([data-painted]) {
 		opacity: 0;
-		transition: opacity 0.6s ease-out;
-	}
-	canvas.ink[data-painted] {
-		opacity: 1;
-	}
-	.arriving canvas.ink {
-		transition: none;
 	}
 }
-@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
-	canvas.ink {
-		transition: none;
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+	.ink[data-painted=''] {
+		animation: ink-in 0.6s ease-out;
 	}
 }
-
-/* Both canvases composite like ink: on the page's paper (whose tone follows the time of day)
-   nothing drawn can come out lighter than the paper, and where an overlay fibre crosses a
-   still one the darker shows, as with 'darken' inside one canvas. */
-canvas.ink {
-	mix-blend-mode: darken;
+@keyframes ink-in {
+	from {
+		opacity: 0;
+	}
 }
 
 /* The page arriving: `main.arriving` is in the served HTML, and inkNeurons.ts gives an essay
