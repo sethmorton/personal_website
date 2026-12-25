@@ -552,7 +552,10 @@ export function mountInk({
 			if (dead) return;
 			plate = p;
 			spines = spineSites(p.meta, p.meta.termD);
-			born = spines.map((_, e) => Array.from({ length: spineCount(learned[e]) }, () => -Infinity));
+			born = spines.map((list, e) => {
+				const length = Math.min(list.length, spineCount(learned[e]));
+				return Array.from({ length }, () => -Infinity);
+			});
 			layout();
 		},
 		// No plate is coming: the page is complete without it.

@@ -9,7 +9,7 @@ const SOMA = [425, 672]; // plate px, as in src/lib/lab/ink.ts
 const REACH = 75; // plate px: the widest gap a branch is grown back over...
 const SHARE = 1.2; // ...and at most this many times the branch's own length
 const BREAK = 16; // plate px: the widest break in a line that is closed where it is
-const AHEAD = 0.8; // ...cosine of the angle that counts as straight
+const AHEAD = 0.8; // ...cosine of the angle that counts as straight (a limb's stipple may lie to the side)
 const TOUCH = 0.5; // plate px of slack between two fibres that touch
 const GRAIN = 5; // ...and between specks of stipple, which read as one limb
 const SMUDGE = 20; // plate px: loose pieces shorter than this...
@@ -150,7 +150,8 @@ strokes.forEach((s, part) => {
 				break;
 			}
 			if (rootward ? to.d >= end.d : !tips.has(`${to.x},${to.y}`)) continue;
-			if (away > (best?.away ?? BREAK) || aim({ end, dir }, to) < AHEAD) continue;
+			if (away > (best?.away ?? BREAK) || aim({ end, dir }, to) < (isSpeck(to.part) ? 0 : AHEAD))
+				continue;
 			best = { away, end, to, dir };
 		}
 		if (!best) continue;

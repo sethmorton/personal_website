@@ -37,6 +37,8 @@ export type PlateMeta = Flat & {
 	sway: Float32Array;
 	dotSway: Float32Array;
 	fibres: Fibres;
+	/** Where each point, then each dot, is on the plate (px). */
+	at: Float32Array;
 	/** 1 for each point, then each dot, the tree is drawn without. */
 	pruned: Uint8Array;
 };
@@ -72,6 +74,7 @@ addEventListener('message', async (e: MessageEvent<PlateRequest>) => {
 			...flat,
 			sway: sway.pts,
 			dotSway: sway.dots,
+			at,
 			fibres: connect(flat, at),
 			pruned: Uint8Array.from({ length: at.length / 2 }, (_, i) =>
 				Number(isPruned(at[2 * i], at[2 * i + 1]))

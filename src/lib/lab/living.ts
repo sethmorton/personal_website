@@ -39,12 +39,54 @@ const CAP = 26;
 export const SPROUT_MS = 1100;
 const OLD = -1e4; // a spine has its own growth, not the tips' (`Births`)
 
+/** Where spine `s` has got to when `grown` (0..1) of its length is out, on points laid out at `xy`. */
+function tipOf(xy: Float32Array, s: Spine, grown: number) {
+	const a = 2 * s.seg,
+		dx = xy[a + 2] - xy[a],
+		dy = xy[a + 3] - xy[a + 1],
+		L = Math.hypot(dx, dy) || 1;
+	// Along the fibre away from the soma, turned 60° to one side.
+	const ux = (dx / L) * s.out,
+		uy = (dy / L) * s.out,
+		sn = 0.866 * s.side;
+	return [
+		xy[a] + dx * s.t + (ux * 0.5 - uy * sn) * s.len * grown,
+		xy[a + 1] + dy * s.t + (uy * 0.5 + ux * sn) * s.len * grown
+	];
+}
+const ROOM = 6; // plate px a spine's bead keeps from other ink, and its middle half that
+const FAR = 60; // ...and beyond this no line between two points comes near it
+/** Whether a spine crosses no limb, fibre or other spine's tip. */
+function hasRoom({ at, w }: PlateMeta, starts: Set<number>, s: Spine, tips: number[][]) {
+	const [x, y] = tipOf(at, s, 1),
+		[mx, my] = tipOf(at, s, 0.6);
+	if (tips.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < ROOM)) return false;
+	for (let i = 0; i < at.length / 2; i++) {
+		// A stroke's point stands for the line to the next one, a dot for itself.
+		const j = i + 1 < w.length && !starts.has(i + 1) ? i + 1 : i;
+		const ax = at[2 * i],
+			ay = at[2 * i + 1];
+		if (Math.abs(ax - x) > FAR || Math.abs(ay - y) > FAR) continue;
+		const dx = at[2 * j] - ax,
+			dy = at[2 * j + 1] - ay;
+		const away = (px: number, py: number) => {
+			const u = ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1),
+				v = Math.min(1, Math.max(0, u));
+			return Math.hypot(ax + dx * v - px, ay + dy * v - py);
+		};
+		if (away(x, y) < ROOM || away(mx, my) < ROOM / 2) return false;
+	}
+	return true;
+}
+
 /**
  * Where each essay's branch sprouts its spines, in the order they appear: seeded per essay
- * along its own outer fibres (clear of the soma's stipple, its essay dot and what the tree leaves out), so they are
- * the same on every visit. `termD[i]` is essay i's dot distance from the soma.
+ * along its own outer fibres (clear of the soma's stipple, its essay dot and what the tree
+ * leaves out), only where they cross nothing, so they are the same on every visit. `termD[i]` is essay i's dot distance from the soma.
  */
 export function spineSites(f: PlateMeta, termD: number[]): Spine[][] {
+	const tips: number[][] = [],
+		starts = new Set(f.start);
 	return termD.map((D, essay) => {
 		let seed = (essay + 1) * 0x9e3779b1;
 		// mulberry32
@@ -59,20 +101,29 @@ export function spineSites(f: PlateMeta, termD: number[]): Spine[][] {
 			for (let i = f.start[s]; i < f.start[s + 1] - 1; i++)
 				if (f.b[i] === essay && f.d[i] > 220 && f.d[i] < D - 60 && !f.pruned[i] && !f.pruned[i + 1])
 					segs.push(i);
-		const n = Math.min(CAP, segs.length);
-		for (let k = 0; k < n; k++) {
+		for (let k = 0; k < segs.length; k++) {
 			const j = k + Math.floor(rand() * (segs.length - k));
 			[segs[k], segs[j]] = [segs[j], segs[k]];
 		}
-		return segs.slice(0, n).map((seg) => ({
-			seg,
-			t: 0.2 + 0.6 * rand(),
-			side: rand() < 0.5 ? -1 : 1,
-			out: f.d[seg + 1] >= f.d[seg] ? 1 : -1,
-			len: 10 + 14 * rand(),
-			bead: 1.4 + 1.1 * rand(),
-			ink: Math.min(1, f.a[seg] + 0.45)
-		}));
+		const spines: Spine[] = [];
+		for (const seg of segs) {
+			const spine = {
+				seg,
+				t: 0.2 + 0.6 * rand(),
+				side: rand() < 0.5 ? -1 : 1,
+				out: f.d[seg + 1] >= f.d[seg] ? 1 : -1,
+				len: 10 + 14 * rand(),
+				bead: 1.4 + 1.1 * rand(),
+				ink: Math.min(1, f.a[seg] + 0.45)
+			};
+			const free = [spine, { ...spine, side: -spine.side }].find((s) =>
+				hasRoom(f, starts, s, tips)
+			);
+			if (!free) continue;
+			tips.push(tipOf(f.at, free, 1));
+			if (spines.push(free) === CAP) break;
+		}
+		return spines;
 	});
 }
 
