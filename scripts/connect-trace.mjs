@@ -3,6 +3,7 @@
 // Run by scripts/build-cajal-trace.py on each fresh trace.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { packStroke } from './pack-stroke.mjs';
 
 const FILE = new URL('../src/lib/lab/trace.json', import.meta.url);
 const SOMA = [425, 672]; // plate px, as in src/lib/lab/ink.ts
@@ -177,21 +178,8 @@ for (;;) {
 	parent[next.root] = find(core);
 }
 
-const pack = (s) => {
-	const steps = (v) => v.map((n, i) => n - (i ? v[i - 1] : 0));
-	const xs = steps(s.map((p) => Math.round((p.x / W) * Q))),
-		ys = steps(s.map((p) => Math.round((p.y / H) * Q)));
-	return [
-		xs.flatMap((x, i) => [x, ys[i]]),
-		s.map((p) => Math.round(p.w * 5)),
-		s.map((p) => Math.round(p.a * 50)),
-		0,
-		steps(s.map((p) => p.d)),
-		s[0].b
-	];
-};
 const before = [j.strokes.length, j.dots.length];
-j.strokes = [...j.strokes.filter((_, i) => onCell(i)), ...added.map(pack)];
+j.strokes = [...j.strokes.filter((_, i) => onCell(i)), ...added.map((s) => packStroke(s, j))];
 j.dots = j.dots.filter((_, i) => onCell(strokes.length + i));
 const has = ([x, y]) => j.dots.some((d) => d[0] === x && d[1] === y);
 assert(j.terminals.every(has), 'an essay has lost its branch');

@@ -380,7 +380,8 @@ if __name__ == '__main__':
     assert [(round(x / Q * W), round(y / Q * H)) for x, y, _ in t['terminals']] == DOTS
     out = ROOT / 'src/lib/lab/trace.json'
     out.write_text(json.dumps(t, separators=(',', ':')))
-    subprocess.run(['node', str(ROOT / 'scripts/connect-trace.mjs')], check=True)
+    for step in ('connect-trace.mjs', 'prune-tree.mjs'):
+        subprocess.run(['node', str(ROOT / 'scripts' / step)], check=True)
     t = json.loads(out.read_text())
     print(f'{out.relative_to(ROOT)}: {out.stat().st_size / 1024:.0f} KB')
     Image.fromarray(render(t, 1)).save(CACHE / 'plate.png')

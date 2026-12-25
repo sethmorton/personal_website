@@ -5,7 +5,7 @@
 import {
 	decode,
 	flatten,
-	isPruned,
+	prunedFlags,
 	rigidTps,
 	swayWeights,
 	type Flat,
@@ -76,9 +76,7 @@ addEventListener('message', async (e: MessageEvent<PlateRequest>) => {
 			dotSway: sway.dots,
 			at,
 			fibres: connect(flat, at),
-			pruned: Uint8Array.from({ length: at.length / 2 }, (_, i) =>
-				Number(isPruned(at[2 * i], at[2 * i + 1]))
-			)
+			pruned: prunedFlags(t)
 		};
 		postMessage(meta);
 		return;

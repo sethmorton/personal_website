@@ -2,7 +2,7 @@
 // from, how long a growing tip takes to get there, and the line each essay's branch follows
 // (worked out once in plate.worker.ts; used by grow.ts and nerve.ts).
 
-import { SOMA, type Flat } from './ink';
+import { SOMA, type Flat } from './ink.ts';
 
 /**
  * Nodes are the stroke points, then the dots. `reach` is how far a tip has travelled when it

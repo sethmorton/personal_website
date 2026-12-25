@@ -55,6 +55,7 @@ function tipOf(xy: Float32Array, s: Spine, grown: number) {
 	];
 }
 const ROOM = 6; // plate px a spine's bead keeps from other ink, and its middle half that
+const STUB = 8; // plate px: a stroke shorter than this has no spines
 const FAR = 60; // ...and beyond this no line between two points comes near it
 /** Whether a spine crosses no limb, fibre or other spine's tip. */
 function hasRoom({ at, w }: PlateMeta, starts: Set<number>, s: Spine, tips: number[][]) {
@@ -97,10 +98,12 @@ export function spineSites(f: PlateMeta, termD: number[]): Spine[][] {
 			return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
 		};
 		const segs: number[] = [];
-		for (let s = 0; s + 1 < f.start.length; s++)
+		for (let s = 0; s + 1 < f.start.length; s++) {
+			if (Math.abs(f.d[f.start[s + 1] - 1] - f.d[f.start[s]]) < STUB) continue;
 			for (let i = f.start[s]; i < f.start[s + 1] - 1; i++)
 				if (f.b[i] === essay && f.d[i] > 220 && f.d[i] < D - 60 && !f.pruned[i] && !f.pruned[i + 1])
 					segs.push(i);
+		}
 		for (let k = 0; k < segs.length; k++) {
 			const j = k + Math.floor(rand() * (segs.length - k));
 			[segs[k], segs[j]] = [segs[j], segs[k]];

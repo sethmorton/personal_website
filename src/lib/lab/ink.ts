@@ -31,6 +31,10 @@ export type Trace = {
 	strokes: Stroke[];
 	dots: number[][];
 	terminals: number[][];
+	/**
+	 * What the tree is drawn without (scripts/prune-tree.mjs): over all strokes, then all dots, the lengths of the runs that are in turn kept and left out.
+	 */
+	pruned: number[];
 };
 /** Plate coordinates in, canvas px out. */
 export type Warp = (x: number, y: number) => [number, number];
@@ -144,6 +148,13 @@ export function flatten(t: Trace): Flat {
 	});
 	f.start[t.strokes.length] = p;
 	return f;
+}
+
+/** 1 for each stroke point, then each dot, the tree is drawn without. */
+export function prunedFlags({ pruned, strokes, dots }: Pick<Trace, 'pruned' | 'strokes' | 'dots'>) {
+	const flags = pruned.flatMap((n, i) => new Array<number>(n).fill(i % 2));
+	const points = strokes.flatMap((s, i) => s.w.map(() => flags[i]));
+	return Uint8Array.from([...points, ...flags.slice(flags.length - dots.length)]);
 }
 
 const smoothstep = (a: number, b: number, x: number) => {
@@ -297,38 +308,6 @@ export function clearPaper(ctx: Ctx, w: number, h: number, halo: number[][], fea
 		}
 	ctx.globalCompositeOperation = 'source-over';
 }
-
-/**
- * What the tree leaves out of the cell, as outlines on the plate (px). Cajal drew it flat, so
- * limbs cross and thin fibres run from one to the next; a tree's fork once and go their own way.
- */
-const PRUNED = [
-	// The axon, which loops back from the trunk to the roots: upright it would stand on stilts.
-	[440, 900, 440, 800, 566, 673, 590, 676, 660, 706, 688, 706, 700, 722, 710, 900],
-	// Limbs that cross between the two lowest ones.
-	[566, 627, 596, 629, 596, 641, 570, 640],
-	[598, 634, 640, 627, 665, 621, 690, 620, 700, 624, 662, 654, 645, 654, 615, 647, 600, 645],
-	// Thin fibres strung between limbs, from the trunk outwards.
-	[586, 600, 597, 600, 593, 616, 586, 616],
-	[663, 582, 668, 582, 684, 596, 676, 598],
-	[696, 534, 706, 534, 714, 560, 702, 560],
-	[710, 570, 728, 567, 734, 562, 734, 575, 720, 593, 712, 592],
-	[698, 623, 708, 623, 709, 655, 702, 655],
-	[724, 625, 755, 618, 764, 616, 768, 632, 738, 645, 724, 630],
-	[738, 516, 758, 502, 762, 508, 744, 521],
-	[781, 551.5, 797, 551.5, 797, 560, 781, 560]
-];
-/** Whether a place on the plate is left out of the tree. */
-export const isPruned = (x: number, y: number) =>
-	PRUNED.some((edge) => {
-		let inside = false;
-		for (let i = 0; i < edge.length; i += 2) {
-			const [ax, ay] = [edge[i], edge[i + 1]],
-				[bx, by] = [edge.at(i - 2)!, edge.at(i - 1)!];
-			if (ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay)) inside = !inside;
-		}
-		return inside;
-	});
 
 /** Thin-plate spline (Bookstein 1989): exact at the anchors, minimal bending elsewhere. */
 export function tps(src: number[][], dst: number[][]): Warp {
