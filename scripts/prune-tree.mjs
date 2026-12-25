@@ -20,14 +20,18 @@ const CELL = 12;
 /** Limbs, which are stipple and have no centreline here: outlines on the plate (px). */
 const LIMBS = [
 	// The axon, which loops back from the trunk to the roots: upright it would stand on stilts.
-	[440, 900, 440, 800, 566, 673, 590, 676, 660, 706, 688, 706, 700, 722, 710, 900],
+	[
+		440, 900, 440, 800, 552, 654, 583, 656, 616, 654, 634, 663, 641, 669, 656, 679, 683, 686, 724,
+		699, 744, 710, 761, 718, 784, 739, 866, 813, 860, 900
+	],
 	// Those that cross between the two lowest ones.
 	[566, 627, 596, 629, 596, 641, 570, 640],
 	[598, 634, 640, 627, 665, 621, 690, 620, 700, 624, 662, 654, 645, 654, 615, 647, 600, 645],
-	// Where the tips of the two above them meet.
-	[800, 570, 822, 570, 822, 579, 800, 579],
+	// The return strokes of the two stippled forks.
+	[693, 602, 723, 598, 730, 608, 693, 611],
+	[664, 582, 673, 582, 683, 594, 675, 594],
 	// The outer half of the middle one, which would hang down from the crown.
-	[752, 572, 795, 553, 803, 560, 803, 571, 800, 580, 760, 592]
+	[752, 572, 795, 548, 811, 548, 859, 541, 859, 559, 821, 579, 800, 580, 760, 592]
 ];
 const inside = ({ x, y }) =>
 	LIMBS.some((edge) => {
@@ -160,16 +164,18 @@ let rings = 0;
 const grown = new Set();
 for (const stretch of stretches.sort((a, b) => a.rank - b.rank)) {
 	const { from, to, run, path } = stretch;
-	if (tree.join(from, to) || path) {
+	if (tree.join(from, to)) {
 		for (const i of run) for (const j of [i, i + 1]) tree.join(places.find(j), from);
 		grown.add(stretch);
 		continue;
 	}
+	assert(!path, `an essay's branch closes a ring`);
 	rings++;
 	for (const i of run) out.add(i);
 }
 
-// The stubs this leaves go too, up to the fork they stand on.
+// Follow each free tip back to its fork. In the crown the plate's top edge faces
+// the sky. A twig should rise from its fork and stop where it turns back down.
 const ends = new Map(); // place -> the stretches there
 for (const s of grown)
 	for (const place of [s.from, s.to]) ends.set(place, (ends.get(place) ?? new Set()).add(s));
@@ -177,23 +183,36 @@ for (let trimmed = true; trimmed; ) {
 	trimmed = false;
 	for (const [tip, at] of ends) {
 		if (at.size !== 1 || limbs.has(tip)) continue;
-		const twig = [];
+		const twig = [],
+			run = []; // sample indices, tip first
 		let place = tip,
 			[next] = at;
 		while (next) {
 			twig.push(next);
+			if (next.from === place) run.push(...next.run);
+			else for (let i = next.run.length - 1; i >= 0; i--) run.push(next.run[i]);
 			place = next.from === place ? next.to : next.from;
 			const on = [...ends.get(place)].filter((s) => s !== next);
 			next = on.length === 1 && !limbs.has(place) ? on[0] : undefined;
 		}
-		const length = twig.reduce((sum, s) => sum + s.run.length, 0);
-		const isEnd = ends.get(place).size === 1 && !limbs.has(place);
-		if (length >= SPUR || isEnd || twig.some((s) => s.path)) continue;
-		trimmed = true;
-		for (const s of twig) {
-			for (const i of s.run) out.add(i);
-			for (const p of [s.from, s.to]) ends.get(p).delete(s);
+		if ((ends.get(place).size === 1 && !limbs.has(place)) || twig.some((s) => s.path)) continue;
+		if (run.length >= SPUR && samples[run[0]].x < SOMA[0]) continue; // the roots
+		const fork = samples[run.at(-1)];
+		let peak = 0,
+			low = fork.y;
+		for (let i = 0; i < run.length; i++) {
+			const y = samples[run[i]].y;
+			if (y < samples[run[peak]].y) peak = i;
+			low = Math.max(low, y);
 		}
+		const rise = fork.y - samples[run[peak]].y;
+		if (run.length - peak >= SPUR && rise > run.length / 6 && low - fork.y < 5) {
+			for (let i = 0; i < peak; i++) out.add(run[i]);
+			continue;
+		}
+		trimmed = true;
+		for (const i of run) out.add(i);
+		for (const s of twig) for (const p of [s.from, s.to]) ends.get(p).delete(s);
 	}
 }
 const core = kept.reduce((a, p) => {
@@ -204,14 +223,16 @@ const trunk = tree.find(places.find(limbAt(core)));
 const grownLength = (pick) => [...grown].filter(pick).reduce((sum, s) => sum + s.run.length, 0);
 const alive = new Set([...limbs].filter((place) => tree.find(place) === trunk)); // places the tree gets to
 for (const { from, run } of grown) {
-	if (out.has(run[0]) || tree.find(from) !== trunk) continue;
-	for (const i of run) for (const j of [i, i + 1]) alive.add(places.find(j));
+	if (tree.find(from) !== trunk) continue;
+	for (const i of run) if (!out.has(i)) for (const j of [i, i + 1]) alive.add(places.find(j));
 }
-const shows = (p) => !inside(p) && alive.has(places.find(p.i));
+// A discarded stroke can still touch a limb. Don't leave its end in the stipple.
+const shows = (p) => !inside(p) && !out.has(p.i) && alive.has(places.find(p.i));
 
 // Each stroke is cut where it stops being in the tree, so that every piece is or is not.
 const strokes = [],
-	strokeShows = [];
+	strokeShows = [],
+	inked = [];
 for (const [n, line] of Map.groupBy(samples, (p) => p.stroke)) {
 	const marks = line.map(shows);
 	marks[marks.length - 1] = marks.at(-2); // the last sample is the end of the line before it
@@ -222,15 +243,24 @@ for (const [n, line] of Map.groupBy(samples, (p) => p.stroke)) {
 		const part = line.slice(bounds[k], to + 1);
 		const corners = part.filter((p, i) => isPoint(p, i) || i === part.length - 1);
 		strokes.push(cuts.length ? packStroke(corners, packed) : packed.strokes[n]);
-		strokeShows.push(marks[bounds[k]]);
+		const keep =
+			marks[bounds[k]] && part.some((p) => !limbs.has(places.find(p.i)) || onPath.has(p.of));
+		strokeShows.push(keep);
+		if (keep) inked.push(...part);
 	});
 }
-const visible = grid(samples.filter(shows));
+const visible = grid(inked);
 const speckShows = specks.map((p, i) => {
 	if (flat.term[i] >= 0) return true;
 	if (inside(p)) return false;
-	if (isLimb({ i })) return tree.find(places.find(limbAt({ i }))) === trunk;
-	return [...visible(p)].some((q) => gap(p, q) <= (p.w + q.w) / 2);
+	// A bead can be close enough to join a limb yet sit on a twig we cut.
+	// Keep it only on surviving ink or among the limb's own grains.
+	for (const q of visible(p)) if (gap(p, q) <= (p.w + q.w) / 2) return true;
+	if (!isLimb({ i }) || tree.find(places.find(limbAt({ i }))) !== trunk) return false;
+	let neighbors = 0;
+	for (const q of nearSpecks(p))
+		if (q.i !== i && gap(p, q) < GRAIN && ++neighbors === 2) return true;
+	return false;
 });
 
 const runs = [0];
@@ -244,5 +274,7 @@ const lost = samples.filter((p) => onPath.has(p.of) && onPath.has(p.of + 1) && !
 const cut = grownLength((s) => tree.find(s.from) !== trunk);
 assert.equal(cut, 0, `${cut} px of branches are cut off from the trunk`);
 assert.equal(lost.length, 0, `an essay's branch is cut for ${lost.length} px`);
+for (const i of onPath)
+	if (i >= points.length) assert(speckShows[i - points.length], `an essay's branch lost a dot`);
 writeFileSync(FILE, JSON.stringify({ ...packed, strokes, pruned: runs }));
 console.log(`the tree leaves out ${rings} rings, ${strokeShows.filter((s) => !s).length} strokes`);

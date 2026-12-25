@@ -223,8 +223,9 @@ void main() {
 	float w = along(aB.z, aF.x, aB.w, t) * uK * g * (1. + 1.2 * q) + .9 * q;
 	float i = min(1., along(aC.x, aF.y, aC.y, t) * (.6 + .4 * g));
 	i += (1. - i) * .85 * q;
-	float lw = max(w, .7);
-	vColor = glow(ink(min(1., i * w / lw)), q, to, mix(aC.z, aC.w, t));
+	// At night even the faint ends where two twigs meet must show against the sky.
+	float lw = max(w, uNight ? .95 : .7);
+	vColor = glow(ink(clamp(i * w / lw, uNight ? .5 : 0., 1.)), q, to, mix(aC.z, aC.w, t));
 	lw *= uFull * (.22 + .78 * easeOut(clamp((uAge - to) / ${f(SWELL)}, 0., 1.)));
 	if (uLine) {
 		vColor = mix(uPal[16], aC.x > .5 ? uInked : uPale, uTint);

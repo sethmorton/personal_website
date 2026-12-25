@@ -114,14 +114,19 @@ function fitPage(
  * up, 0..1 is from the soma to the first essay's dot, and down to -1 the foot of the page.
  */
 const TREE = [
-	[560, 625, 0.46, 0.2], // where the trunk forks
-	[590, 515, 0.32, 0.36],
-	[610, 400, 0.05, 0.5], // the crown's outer twigs, from the lowest round to the top
-	[720, 310, 0.12, 0.78],
-	[800, 235, 0.44, 0.97],
-	[830, 500, 0.7, 0.56],
-	[840, 830, 0.86, 0.08],
-	[765, 750, 0.7, 0.13],
+	[600, 586, 0.43, 0.234], // above the first fork
+	[600, 678, 0.608, 0.148], // room for the two lowest limbs to leave the trunk
+	[610, 400, 0.03, 0.47], // the crown's outer twigs, from the lowest round to the top
+	[720, 310, 0.09, 0.74],
+	[800, 235, 0.19, 0.96],
+	[842, 263, 0.53, 0.92],
+	[760, 441, 0.39, 0.6],
+	[830, 500, 0.7, 0.55],
+	[713, 665, 0.76, 0.204],
+	[740, 695, 0.83, 0.18],
+	[750, 714, 0.84, 0.166],
+	[870, 662, 0.84, 0.275],
+	[909, 671, 0.9, 0.305],
 	[440, 812, 0.75, -1.9], // the root furthest right
 	[95, 520, -0.6, -1.5], // the roots, from left to right
 	[0, 640, -0.3, -2],
@@ -178,7 +183,7 @@ function fitSapling(meta: PlateMeta, home: HTMLElement, canvas: HTMLElement): Fi
 	const dots = SAPLING.map(([x, y]): Pt => [x * w, y * h]);
 	const soma = seedAt(home, canvas.getBoundingClientRect());
 	const warp = treeWarp(soma, dots, 0.55 * w, 0.95 * w, h, meta);
-	return { w, h, k: (0.7 * h) / meta.H, warp };
+	return { w, h, k: (0.9 * h) / meta.H, warp };
 }
 /** Where the sapling's five limbs end, as parts of the masthead. */
 const SAPLING = [

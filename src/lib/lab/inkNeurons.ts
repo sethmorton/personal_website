@@ -188,6 +188,11 @@ export function mountInk({
 		const beside = phone && fitStrip(meta, branches, essays, STRIP);
 		const placed = await Promise.all([
 			main.lay(plate, fit, boxes, true, (...xy) => {
+				spines = spineSites(meta, night ? xy : undefined, fit.k);
+				born = spines.map((list, e) => {
+					const length = Math.min(list.length, spineCount(learned[e]));
+					return Array.from({ length }, () => -Infinity);
+				});
 				if (waiting) arrive(xy, fit);
 				else if (aloft) births = growth(meta, xy, fit, 0);
 				return births;
@@ -551,11 +556,6 @@ export function mountInk({
 		([p]) => {
 			if (dead) return;
 			plate = p;
-			spines = spineSites(p.meta, p.meta.termD);
-			born = spines.map((list, e) => {
-				const length = Math.min(list.length, spineCount(learned[e]));
-				return Array.from({ length }, () => -Infinity);
-			});
 			layout();
 		},
 		// No plate is coming: the page is complete without it.

@@ -57,11 +57,10 @@ function tipOf(xy: Float32Array, s: Spine, grown: number) {
 const ROOM = 6; // plate px a spine's bead keeps from other ink, and its middle half that
 const STUB = 8; // plate px: a stroke shorter than this has no spines
 const FAR = 60; // ...and beyond this no line between two points comes near it
-/** Whether a spine crosses no limb, fibre or other spine's tip. */
-function hasRoom({ at, w }: PlateMeta, starts: Set<number>, s: Spine, tips: number[][]) {
+/** Whether the tip and middle of a spine clear the ink already on the page. */
+function hasRoom({ at, w }: PlateMeta, starts: Set<number>, s: Spine) {
 	const [x, y] = tipOf(at, s, 1),
 		[mx, my] = tipOf(at, s, 0.6);
-	if (tips.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < ROOM)) return false;
 	for (let i = 0; i < at.length / 2; i++) {
 		// A stroke's point stands for the line to the next one, a dot for itself.
 		const j = i + 1 < w.length && !starts.has(i + 1) ? i + 1 : i;
@@ -83,12 +82,24 @@ function hasRoom({ at, w }: PlateMeta, starts: Set<number>, s: Spine, tips: numb
 /**
  * Where each essay's branch sprouts its spines, in the order they appear: seeded per essay
  * along its own outer fibres (clear of the soma's stipple, its essay dot and what the tree
- * leaves out), only where they cross nothing, so they are the same on every visit. `termD[i]` is essay i's dot distance from the soma.
+ * leaves out). The standing tree bends some limbs close together: check the room
+ * between them after the bend, still in plate px.
  */
-export function spineSites(f: PlateMeta, termD: number[]): Spine[][] {
+export function spineSites(f: PlateMeta, tree: Float32Array[] | undefined, k: number): Spine[][] {
 	const tips: number[][] = [],
 		starts = new Set(f.start);
-	return termD.map((D, essay) => {
+	if (tree) {
+		const at = new Float32Array(f.at.length);
+		for (let i = 0; i < tree[0].length; i++) at[i] = tree[0][i] / k;
+		for (let i = 0; i < tree[1].length; i++) at[tree[0].length + i] = tree[1][i] / k;
+		f = { ...f, at };
+	}
+	// A gap between beads alone can still leave two stems crossing.
+	const clear = (s: Spine, g: number) => {
+		const [x, y] = tipOf(f.at, s, g);
+		return tips.every(([tx, ty]) => Math.hypot(tx - x, ty - y) >= ROOM);
+	};
+	return f.termD.map((D, essay) => {
 		let seed = (essay + 1) * 0x9e3779b1;
 		// mulberry32
 		const rand = () => {
@@ -119,11 +130,13 @@ export function spineSites(f: PlateMeta, termD: number[]): Spine[][] {
 				bead: 1.4 + 1.1 * rand(),
 				ink: Math.min(1, f.a[seg] + 0.45)
 			};
-			const free = [spine, { ...spine, side: -spine.side }].find((s) =>
-				hasRoom(f, starts, s, tips)
+			if (tree && !clear(spine, 0)) continue;
+			const free = [spine, { ...spine, side: -spine.side }].find(
+				(s) => (!tree || clear(s, 0.5)) && clear(s, 1) && hasRoom(f, starts, s)
 			);
 			if (!free) continue;
 			tips.push(tipOf(f.at, free, 1));
+			if (tree) tips.push(tipOf(f.at, free, 0), tipOf(f.at, free, 0.5));
 			if (spines.push(free) === CAP) break;
 		}
 		return spines;
