@@ -5,7 +5,7 @@ He also mentioned a simple biological question he had that took ten conversation
 
 That moment crystallized something for me: the deeper I go into biology, the more I realize how structurally different it is from software.
 
-In software, truth is binary.
+[[section: Truth is binary]]In software, truth is binary.
 A program runs or it doesn’t. 
 
 You work with people you’ve never met because the system itself enforces trust.
@@ -20,12 +20,12 @@ You can afford to take risks because the system itself catches your mistakes.
 The dynamism of software scales not only through code but through trust in the systems that govern it.
 
 
-Biology doesn’t work that way. 
+[[section: Biology doesn’t work that way]]Biology doesn’t work that way. 
 It’s a field of exquisite, intricate complexity, full of contradictions that somehow all seem true at once. 
 There’s no perfect cell model to deterministically simulate every variable (at least not yet). 
 No compiler to tell you where your assumptions fail.
 
-So people build other systems of trust. 
+[[section: Other systems of trust]]So people build other systems of trust. 
 Your network matters. Your reputation matters. 
 You follow the scientists whose work you’ve seen hold up - the tools you’ve used before. 
 
@@ -39,13 +39,13 @@ I think about it like this:
 
 If you’re walking through a dark cavern, who do you follow? A stranger, or the person whose instincts you’ve learned to trust?
 
-Now AI - more specifically, LLMs - is entering both worlds, and I find the parallels incredibly interesting.
+[[section: Black boxes]]Now AI - more specifically, LLMs - is entering both worlds, and I find the parallels incredibly interesting.
 
 In software, we call LLMs _black boxes_: models that make decisions we can’t trace, built on probabilities rather than proofs. 
 But even with that uncertainty, we still have ways to test them when writing code.
 We can run their output - the logic inside might be opaque, yet the system it lives in remains transparent.
 
-But in biology, verification itself is expensive, slow, and often ambiguous. 
+[[section: Opacity²]]But in biology, verification itself is expensive, slow, and often ambiguous. 
 So when you introduce an AI black box into a field that already runs on partial visibility, you risk **opacity²**.
 
 The question isn’t whether AI belongs in biology.

@@ -7,13 +7,13 @@ I've found myself consumed in a battle to achieve ideal balance.
 The more I grow the more I realize that balance is essential - for the good, you need the bad, and vice versa. 
 Balance means two contradictory forces interconnected forming a dynamic whole.
 
-Balance presents itself in every waking moment of my life:
+[[section: Every waking moment]]Balance presents itself in every waking moment of my life:
 
 Balancing my side projects, school, health, relationships, and money;  
 Balancing my drives, needs, and wants;
 Balancing what I give to the world and what I take.
 
-Balance seems like a concept akin to infinity - a limit we approach but we'll never fully get there. 
+[[section: A limit we approach]]Balance seems like a concept akin to infinity - a limit we approach but we'll never fully get there. 
 That's how I feel about a lot of things… if $f(t)$ is our journey towards balance as a function of time $t$, 
 this feels like a good equation that summarizes life:
 
@@ -30,14 +30,14 @@ I've argued that the state of perfection doesn't exist. Perhaps the balance limi
 
 \( lim_{t \to \infty} f(t)  \text{ } \text{DNE} \)
 
-Why does balance never manifest in its ideal state? This brings us into the idea of some higher power, 
+[[section: The ideal state]]Why does balance never manifest in its ideal state? This brings us into the idea of some higher power, 
 some universal energy that seems to enforce these laws of balance - something I think I've been aware of 
 since I was young but not as acutely as I am now.
 
 The meeting point between harmony and disharmony, two forces of opposite direction tugging back and forth 
 so that we're in a constant state of neutrality.
 
-Where would we be without the yin? Without the struggle?
+[[section: The struggle]]Where would we be without the yin? Without the struggle?
 
 Working to embrace pain, to utilize it as a tool to improve and to strive to struggle less, 
 or struggle on more pleasurable struggles.

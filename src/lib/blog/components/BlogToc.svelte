@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The contents of a post (its h2s, or paragraphs that are only a bold heading, which get ids
-	// if they lack them), drawn in the left margin as a nerve: a bead for each section, and ink
+	// The contents of a post (its main headings, or paragraphs that are only a bold heading, or
+	// the places its text marks [[section: name]]; they get ids if they lack them), drawn in the left margin as a nerve: a bead for each section, and ink
 	// that runs down the fibre as you read. At the top of the post every title shows; once you
 	// are reading, only the section you are in, until you point at the nerve or tab into it.
 	// A post without sections has the nerve and one bead, its end; narrow screens have the nerve
@@ -17,6 +17,7 @@
 	let left = $state(0);
 	let width = $state(0);
 	let step = $state(37); // px between sections
+	let jumped: number | undefined; // the section last chosen here, until you scroll on yourself
 	let present = $state(false);
 	let narrow = $state(false);
 
@@ -48,21 +49,31 @@
 		const phone = matchMedia(noMargin);
 		const wide = matchMedia('(min-width: 1180px)');
 		const prose = document.querySelector<HTMLElement>('.post-content');
-		let heads = [...(prose?.querySelectorAll<HTMLElement>('.blog-prose h2') ?? [])];
-		if (!heads.length)
-			heads = [...(prose?.querySelectorAll<HTMLElement>('.blog-prose p') ?? [])].filter(
-				(p) =>
-					p.firstElementChild?.matches('strong') &&
-					p.textContent === p.firstElementChild.textContent
-			);
+		const all = (what: string) => [
+			...(prose?.querySelectorAll<HTMLElement>(`.blog-prose ${what}`) ?? [])
+		];
+		const bold = all('p').filter(
+			(p) =>
+				p.firstElementChild?.matches('strong') && p.textContent === p.firstElementChild.textContent
+		);
+		// Posts differ in which level they use for their sections.
+		const heads =
+			[all('[data-section]'), all('h2'), all('h3'), all('h4'), bold].find((l) => l.length > 1) ??
+			[];
+		const name = (h: HTMLElement) =>
+			h.dataset.section ?? h.textContent!.trim().replace(/[.:]$/, '');
 		for (const h of heads) {
 			if (h.id) continue;
-			const base = (h.textContent!.toLowerCase().match(/[a-z0-9]+/g) ?? ['section']).join('-');
+			const base = (
+				name(h)
+					.toLowerCase()
+					.match(/[a-z0-9]+/g) ?? ['section']
+			).join('-');
 			let id = base;
 			for (let n = 2; document.getElementById(id); n++) id = `${base}-${n}`;
 			h.id = id;
 		}
-		sections = heads.map((h) => ({ id: h.id, text: h.textContent!.trim().replace(/\.$/, '') }));
+		sections = heads.map((h) => ({ id: h.id, text: name(h) }));
 
 		// The trunk hangs under the end of "Back" where that leaves the titles room, never closer
 		// than 48px to the text.
@@ -75,26 +86,31 @@
 			const back = document.querySelector('.post-nav .text-link')?.getBoundingClientRect().right;
 			const right = back && back - 200 >= 24 && back <= edge - 48 ? back : edge - 48;
 			// On narrow screens it runs down the middle of what margin there is.
-			left = narrow ? 0 : Math.max(24, right - 260);
+			left = narrow ? 0 : Math.max(24, right - 320);
 			width = narrow ? edge / 2 + 4 : right - left;
+			// Titles are at most about 7.5px a letter: where one takes two lines they all stand further apart.
+			const wraps = !narrow && sections.some((s) => s.text.length * 7.5 > width - 40);
 			step = Math.min(
-				sections.length ? 37 : 400,
+				sections.length ? (wraps ? 50 : 37) : 400,
 				(innerHeight - 180) / Math.max(1, sections.length)
 			);
 		};
-		// A section begins when its heading passes the upper third of the window; the ink reaches
-		// its bead just then, and runs on towards the next as you read.
+		// A section begins when its heading passes a line near the top of the window, high enough
+		// that jumping to a short section does not count as the next; the ink reaches its bead
+		// then, and runs on towards the next as you read. Where the page runs out the line goes
+		// down to meet the last sections, as they cannot come up to it.
 		let raf = 0;
 		const track = () => {
 			if (!present || raf) return;
 			raf = requestAnimationFrame(() => {
 				raf = 0;
 				if (!prose) return;
-				const line = innerHeight / 3;
+				const rest = document.documentElement.scrollHeight - innerHeight - scrollY;
+				const line = Math.max(Math.min(innerHeight / 3, 180), innerHeight - rest);
 				const tops = [prose, ...heads].map((h) => h.getBoundingClientRect().top);
 				tops.push(prose.getBoundingClientRect().bottom - innerHeight + line);
 				const at = tops.filter((t) => t <= line).length - 1; // 0: before the first section
-				active = Math.min(at, heads.length) - 1;
+				active = jumped ?? Math.min(at, heads.length) - 1;
 				if (at < 0) return void (read = 0);
 				const stops = [0, ...Array.from({ length: beads }, (_, i) => y(i) + 6)];
 				const from = stops[Math.min(at, beads)],
@@ -105,6 +121,8 @@
 		};
 		const off = new AbortController(),
 			signal = off.signal;
+		for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown'])
+			addEventListener(type, () => (jumped = undefined), { passive: true, signal });
 		const resize = () => {
 			place();
 			track();
@@ -128,8 +146,10 @@
 		};
 	});
 
-	const go = (e: MouseEvent, id: string) => {
+	const go = (e: MouseEvent, i: number) => {
 		e.preventDefault();
+		const { id } = sections[i];
+		active = jumped = i;
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
 		history.replaceState(history.state, '', `#${id}`);
@@ -179,7 +199,7 @@
 						<a
 							href="#{s.id}"
 							aria-current={i === active ? 'location' : undefined}
-							onclick={(e) => go(e, s.id)}>{s.text}</a
+							onclick={(e) => go(e, i)}>{s.text}</a
 						>
 					</li>
 				{/each}
@@ -190,7 +210,7 @@
 
 <style>
 	/* Section headings stop short of the window's top edge when jumped to. */
-	:global(.blog-prose h2) {
+	:global(.blog-prose :is(h2, h3, h4, p[id], [data-section])) {
 		scroll-margin-top: 32px;
 	}
 	.blog-toc {

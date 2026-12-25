@@ -58,6 +58,11 @@ export function renderArticle(source: string): Article {
 			`<span class="sn-body">${md.renderInline(text.trim())}</span></span>`
 		);
 	});
+	// A section with no heading on the page: only the contents in the margin name it.
+	body = body.replace(
+		/\[\[section:\s*([^\]]+?)\s*\]\]/g,
+		(_, name: string) => `<span data-section="${md.utils.escapeHtml(name)}"></span>`
+	);
 	body = body.replace(/\[\[anim:\s*([a-z]+(?:\/[a-z_]+)?)\s*\]\]/g, (_, name: string) => {
 		const [group, variant] = name.split('/');
 		return ANIMS[group] && (!variant || ANIMS[group].some((v) => v.name === variant))

@@ -35,7 +35,7 @@ let processed = body.replace(/\[\[sn:([\s\S]*?)\]\]/g, (_m, t = '') => {
 	);
 });
 
-let html = md.render(processed);
+let html = md.render(processed.replace(/\[\[section:.*?\]\]/g, ''));
 
 // Inline site-absolute images as data URIs so the file is self-contained.
 const mime = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif' };
