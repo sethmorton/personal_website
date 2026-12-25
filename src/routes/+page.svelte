@@ -198,14 +198,11 @@
 		overflow: visible;
 		fill: none;
 		stroke: var(--blue);
-		stroke-width: 1.5px;
+		stroke-width: 2;
 		stroke-linecap: round;
 		stroke-dasharray: 1;
 		stroke-dashoffset: 1;
 		transition: stroke-dashoffset 260ms ease-in;
-	}
-	.portrait path {
-		vector-effect: non-scaling-stroke;
 	}
 	.branches {
 		display: none;
