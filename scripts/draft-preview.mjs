@@ -5,7 +5,7 @@
 //   node scripts/draft-preview.mjs [slug] [outFile]
 //
 // Defaults: slug = the_shape_of_inference,
-//           out  = ~/Desktop/Obsidian_Vault/<slug> preview.html
+//           out  = ~/Desktop/Obsidian_Vault/_tmp/<slug> preview.html
 import MarkdownIt from 'markdown-it';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const slug = process.argv[2] ?? 'the_shape_of_inference';
 const outFile =
-	process.argv[3] ?? path.join(homedir(), 'Desktop/Obsidian_Vault', `${slug} preview.html`);
+	process.argv[3] ?? path.join(homedir(), 'Desktop/Obsidian_Vault/_tmp', `${slug} preview.html`);
 
 const raw = readFileSync(path.join(root, 'src/lib/blog/content', `${slug}.txt`), 'utf8');
 const headingMatch = raw.match(/^\s*#{1,6}\s+(.+?)\s*#*\s*(?:\r?\n|$)/);
