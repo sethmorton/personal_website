@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The homepage's sky: a few stars at night, and the moon or the sun, pressed to change
-	// between them (daylight.ts). Stippled, like the cell.
+	// between them (daylight.ts). Stippled, like the cell. Then a seed crosses it (flight.ts).
 	import { turn } from './daylight';
 	import { seeded } from './plateInk';
 
@@ -40,14 +40,35 @@
 		/>
 	{/each}
 </svg>
-<button type="button" onclick={turn}>
+<button type="button" class="orb" onclick={turn}>
 	<svg class="moon" viewBox="-24 -24 48 48" aria-hidden="true"><path d={moon} /></svg>
 	<span class="moon sr-only">Turn night to day</span>
 	<svg class="sun" viewBox="-24 -24 48 48" aria-hidden="true"><path d={sun} /></svg>
 	<span class="sun sr-only">Turn day to night</span>
 </button>
+<div class="flight" data-flight aria-hidden="true">
+	<svg viewBox="-20 -34 40 40"
+		><use href="#wind-seed" x="-20" y="-34" width="40" height="40" /></svg
+	>
+</div>
 
 <style>
+	.flight {
+		position: absolute;
+		inset: 0 0 auto;
+		height: 100svh;
+		z-index: 10;
+		pointer-events: none;
+	}
+	/* Its grain is at the top left corner, and it turns about it. */
+	.flight svg {
+		width: 52px;
+		height: 52px;
+		margin: -44.2px 0 0 -26px;
+		transform-origin: 50% 85%;
+		overflow: visible;
+		opacity: 0;
+	}
 	.stars {
 		position: absolute;
 		inset: 0;
@@ -79,7 +100,12 @@
 		stroke: currentColor;
 		stroke-width: 1.7;
 		stroke-linecap: round;
-		transition: rotate 600ms var(--ease-out);
+		transition:
+			rotate 600ms var(--ease-out),
+			scale 160ms var(--ease-out);
+	}
+	button:active svg {
+		scale: 0.9;
 	}
 	button .moon {
 		color: #f3e7c3;

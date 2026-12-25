@@ -54,21 +54,9 @@
 		return () => clearInterval(timer);
 	});
 
-	// Crossfade between pages via the View Transitions API (no-op where unsupported). Between the
-	// homepage and one of its essays, the essay's branch of the cell comes along above the fade.
 	onNavigate((navigation) => {
 		const fibre = carry(navigation.from?.url.pathname, navigation.to?.url.pathname);
-		const complete = navigation.complete.then(fibre?.arrive, (e) => {
-			fibre?.drop();
-			throw e;
-		});
-		if (!document.startViewTransition) return void complete.catch(() => {});
-		return new Promise((resolve) => {
-			document.startViewTransition(async () => {
-				resolve();
-				await complete;
-			});
-		});
+		if (fibre) void navigation.complete.then(fibre.arrive, fibre.drop);
 	});
 </script>
 
@@ -81,7 +69,6 @@
 </div>
 
 <style>
-	/* The fibre between two pages (nerve.ts) moves live over their crossfade. */
 	:global(canvas.nerve) {
 		position: fixed;
 		inset: 0;
@@ -89,18 +76,5 @@
 		height: 100%;
 		z-index: 10;
 		pointer-events: none;
-		view-transition-name: nerve;
-	}
-	:global(::view-transition-old(nerve)) {
-		display: none;
-	}
-	:global(::view-transition-group(nerve)),
-	:global(::view-transition-new(nerve)) {
-		animation: none;
-	}
-	/* Night turning to day, or back (daylight.ts). */
-	:global([data-turning]::view-transition-old(root)),
-	:global([data-turning]::view-transition-new(root)) {
-		animation-duration: var(--motion-enter);
 	}
 </style>

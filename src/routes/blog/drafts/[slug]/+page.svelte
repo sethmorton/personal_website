@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import BlogPost from '$lib/blog/components/BlogPost.svelte';
 	import SEO from '$lib/blog/components/SEO.svelte';
 	import { BLOG_META } from '$lib/blog/meta';
@@ -33,7 +32,7 @@
 			content={selectedBlogPost.content}
 			publishDate={`Draft · ${selectedBlogPost.date}`}
 			image={selectedBlogPost.image ?? `/blog/${slug}.webp`}
-			onClose={() => goto('/blog/drafts')}
+			backHref="/blog/drafts"
 		/>
 	</div>
 {/if}

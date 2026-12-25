@@ -16,7 +16,7 @@
 	twitterCard="summary_large_image"
 />
 
-<main class="site-page reveal">
+<main class="site-page">
 	<nav class="page-nav" aria-label="Back"><a class="text-link" href="/blog">← All writing</a></nav>
 	<header class="page-header">
 		<h1 class="page-title">Drafts</h1>

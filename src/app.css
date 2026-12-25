@@ -70,9 +70,11 @@ html {
 	text-rendering: optimizeLegibility;
 }
 
-/* Cross-page crossfade (View Transitions API, progressive enhancement). */
-@view-transition {
-	navigation: auto;
+a,
+button,
+summary,
+label {
+	touch-action: manipulation;
 }
 
 ::view-transition-old(root),
@@ -203,7 +205,8 @@ button:focus-visible {
 		display: inline-flex;
 		align-items: center;
 		min-height: 44px;
-		font: 400 0.875rem / 1.5 var(--font-ui);
+		min-width: 44px;
+		font: 400 1rem / 1.5 var(--font-ui);
 	}
 	.page-title,
 	.entry-title {
@@ -247,25 +250,7 @@ button:focus-visible {
 	}
 }
 
-/* Starts at 0.001, not 0: Chrome records no FCP/LCP for content that first paints fully
-   transparent and is then faded in by a compositor animation. */
-@keyframes site-enter {
-	from {
-		opacity: 0.001;
-		transform: translateY(5px);
-	}
-	to {
-		opacity: 1;
-		transform: translateY(0);
-	}
-}
-.reveal {
-	animation: site-enter var(--motion-enter) var(--ease-out) both;
-}
 @media (prefers-reduced-motion: reduce) {
-	.reveal {
-		animation: none;
-	}
 	.entry-title,
 	.entry-link svg,
 	.text-link {

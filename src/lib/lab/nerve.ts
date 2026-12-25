@@ -112,16 +112,13 @@ function homeLine({ plate, essay, laid, sheet: { x, y } }: Branch) {
 /**
  * Where a point of the fibre at `s` (0..1, from the cell's end) and at `x`, `y` on the homepage
  * is at `p`, for a line whose middle is at `mid` there. The line goes across and takes its
- * margin's shape first, both ways, while the words it passes are still hidden (see `fly`), so
- * it never bunches up; its middle moves up or down the margin at leisure. On phones it only
- * does that inside the gutter, so there coming back is going, reversed.
+ * margin's shape first, both ways, then moves up or down the margin.
  */
 function place(m: Margin, mid: number, s: number, x: number, y: number, p: number, out: boolean) {
-	const phone = innerWidth <= 760; // as in ink.css
-	const cross = phone ? 0.32 : 0.42;
+	const cross = 0.42;
 	const ease = (t: number, end: number) => smooth(0, 1, t * (1 + LAG) - LAG * end);
-	const across = out || phone ? ease(p / cross, s) : 1 - ease((1 - p) / cross, 1 - s);
-	const down = smooth(phone ? 0.2 : 0, 0.8, p);
+	const across = out ? ease(p / cross, s) : 1 - ease((1 - p) / cross, 1 - s);
+	const down = smooth(0, 0.8, p);
 	const n = Math.min(s * SAMPLES, SAMPLES - 1e-6),
 		j = n | 0;
 	const to = (c: number) => m.at[j][c] + (m.at[j + 1][c] - m.at[j][c]) * (n - j);
@@ -167,7 +164,7 @@ function lineInk(line: number[][], { unread, flip }: Margin, out: Ink) {
 /**
  * Lifts branch `b` onto the nerve's canvas. The result draws it at `p` on its way to margin `m`:
  * 0 is the branch exactly as the homepage draws it, 1 the margin's line. `out` is whether it is
- * leaving the homepage. It returns the line the fibre follows, in window px.
+ * leaving the homepage.
  */
 function carrier({ plate, essay, laid, sheet, current }: Branch, home: number[][]) {
 	const { meta, points } = plate,
@@ -224,7 +221,6 @@ function carrier({ plate, essay, laid, sheet, current }: Branch, home: number[][
 			full,
 			line: p > 0 ? { width, pale, ink, tint: smooth(0.6, 1, p) } : undefined
 		});
-		return course;
 	};
 }
 
@@ -251,24 +247,7 @@ export function prepare() {
 	drawMargin({ ...m, width: 1, unread: 1, flip: false });
 }
 
-/**
- * The words of the page being entered that the line passes, hidden (BlogToc.svelte) until it
- * has. On phones the homepage's are not in its way.
- */
-function wordsAhead(out: boolean) {
-	if (!out && innerWidth <= 760) return;
-	const el = document.querySelector(out ? '.post-content' : '[data-intro]');
-	if (!el) return;
-	const { left, right, top, bottom } = el.getBoundingClientRect();
-	const pad = parseFloat(getComputedStyle(el).paddingLeft);
-	return { left: left + pad - 6, right: right - pad + 6, top, bottom };
-}
-
-/**
- * A canvas over the whole window; the page underneath hides its own copy of the fibre. The
- * root's `data-nerve` says how far it is: `out` or `back` (words in its way), `clear` of them,
- * then `near` its place in the margin.
- */
+export const noMargin = '(max-width: 760px), (pointer: coarse)';
 function lift(state: 'out' | 'back') {
 	const { canvas } = theSurface('nerve');
 	canvas.className = 'nerve';
@@ -282,19 +261,26 @@ function lift(state: 'out' | 'back') {
 		onCell = undefined;
 		cancelAnimationFrame(raf);
 		canvas.remove();
+		canvas.style.clipPath = '';
 		delete document.documentElement.dataset.nerve;
 		cell?.rejoin();
 	};
 	// The page moves under it if the reader scrolls, so it is there at once.
-	for (const type of ['wheel', 'touchmove'])
+	for (const type of ['wheel', 'touchmove', 'resize'])
 		addEventListener(type, drop, { passive: true, signal: off.signal });
 	/** Moves the fibre from one page's place for it to the other's, then lets that page have it. */
 	const fly = (b: Branch, margin: Margin, out: boolean) => {
 		const home = homeLine(b),
 			draw = carrier(b, home),
 			m = home[0][1] < home[SAMPLES][1] ? flipped(margin) : margin,
-			words = wordsAhead(out),
 			state = document.documentElement.dataset;
+		const words = document.querySelector(out ? '.post-content' : '[data-intro]');
+		if (words) {
+			const { left, right, top, bottom } = words.getBoundingClientRect();
+			canvas.style.clipPath = `polygon(evenodd, 0 0,100% 0,100% 100%,0 100%,0 0,
+				${left}px ${top}px,${right}px ${top}px,${right}px ${bottom}px,
+				${left}px ${bottom}px,${left}px ${top}px)`;
+		}
 		let t0 = 0;
 		const step = (now: number) => {
 			t0 ||= now;
@@ -302,10 +288,7 @@ function lift(state: 'out' | 'back') {
 			if (u >= 1) return drop();
 			// Sections may start to bud where the line already lies.
 			if (out && u > 0.72) state.nerve = 'near';
-			const line = draw(m, out ? u : 1 - u, out);
-			const over = ([x, y]: number[]) =>
-				words && x > words.left && x < words.right && y > words.top && y < words.bottom;
-			if (state.nerve !== 'near' && !line.some(over)) state.nerve = 'clear';
+			draw(m, out ? u : 1 - u, out);
 			raf = requestAnimationFrame(step);
 		};
 		draw(m, out ? 0 : 1, out);
@@ -321,7 +304,7 @@ function lift(state: 'out' | 'back') {
  */
 export function carry(from?: string, to?: string) {
 	stop?.();
-	if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+	if (matchMedia(`${noMargin}, (prefers-reduced-motion: reduce)`).matches) return;
 	const essay = (path?: string) => selectedWriting.findIndex((w) => w.href === path);
 	if (from === '/' && to !== '/') {
 		if (essay(to) < 0 || !theSurface('nerve').alive) return;
@@ -352,6 +335,7 @@ export function carry(from?: string, to?: string) {
 		// The homepage waits a moment for its cell, so the line always has somewhere to go.
 		const arrive = async () => {
 			// Its blossom opens again when the branch is home (Blossom.svelte).
+			if (stop !== drop) return;
 			const { classList } = document.querySelector(`[data-essay='${essay(from)}']`)!;
 			classList.add('away');
 			signal.addEventListener('abort', () => classList.remove('away'));

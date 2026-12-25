@@ -7,6 +7,7 @@
 	// alone, beads on the line. Coming from the homepage, the trunk is the essay's own branch of
 	// the cell (nerve.ts): while that is on its way the nerve waits, then buds its sections.
 	import { onMount } from 'svelte';
+	import { noMargin } from '$lib/lab/nerve';
 
 	const TWIG = 24; // px from the svg's left edge to the trunk
 	const HEAD = 18; // px of bare trunk above the first section
@@ -44,6 +45,7 @@
 		(narrow ? `V${y(i)}` : `C${TWIG} ${y(i) - 2} ${TWIG - 5} ${y(i)} 6 ${y(i)}`);
 
 	onMount(() => {
+		const phone = matchMedia(noMargin);
 		const wide = matchMedia('(min-width: 1180px)');
 		const prose = document.querySelector<HTMLElement>('.post-content');
 		let heads = [...(prose?.querySelectorAll<HTMLElement>('.blog-prose h2') ?? [])];
@@ -65,8 +67,8 @@
 		// The trunk hangs under the end of "Back" where that leaves the titles room, never closer
 		// than 48px to the text.
 		const place = () => {
-			present = !!prose;
-			if (!prose) return;
+			present = !!prose && !phone.matches;
+			if (!present || !prose) return;
 			narrow = !wide.matches;
 			const edge =
 				prose.getBoundingClientRect().left + parseFloat(getComputedStyle(prose).paddingLeft);
@@ -84,7 +86,7 @@
 		// its bead just then, and runs on towards the next as you read.
 		let raf = 0;
 		const track = () => {
-			if (raf) return;
+			if (!present || raf) return;
 			raf = requestAnimationFrame(() => {
 				raf = 0;
 				if (!prose) return;
@@ -103,11 +105,23 @@
 		};
 		const off = new AbortController(),
 			signal = off.signal;
-		addEventListener('scroll', track, { passive: true, signal });
-		addEventListener('resize', () => (place(), track()), { signal });
-		wide.addEventListener('change', place, { signal });
-		place();
-		track();
+		const resize = () => {
+			place();
+			track();
+		};
+		const setMargin = () => {
+			if (phone.matches) {
+				present = false;
+				removeEventListener('scroll', track);
+				removeEventListener('resize', resize);
+			} else {
+				addEventListener('scroll', track, { passive: true, signal });
+				addEventListener('resize', resize, { signal });
+				resize();
+			}
+		};
+		phone.addEventListener('change', setMargin, { signal });
+		setMargin();
 		return () => {
 			off.abort();
 			cancelAnimationFrame(raf);
@@ -207,18 +221,6 @@
 	}
 	.narrow {
 		pointer-events: none;
-	}
-	/* Words the travelling branch would cross wait until it has passed them, and the essay being
-	   left is gone before it sets off over it. */
-	:global([data-nerve] :is(.post-content, [data-intro])) {
-		transition: opacity 240ms ease-out;
-	}
-	:global([data-nerve='out'] .post-content),
-	:global([data-nerve='back'] [data-intro]) {
-		opacity: 0;
-	}
-	:global([data-nerve='back']::view-transition-old(root)) {
-		animation-duration: 140ms;
 	}
 	/* While the branch is on its way the trunk is not here yet. Its lower end lies down first, so
 	   the sections bud off it from the last one up, each twig out of the fibre with its title. */

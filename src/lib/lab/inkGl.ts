@@ -3,6 +3,7 @@
 // are worked out per vertex. One renderer draws the cell, one a phone's branches beside its
 // list (surface.ts), and one a branch between two pages (nerve.ts).
 
+import { isNight } from './daylight';
 import { terminals, type Flat } from './ink';
 
 /** A signal front; distances are plate px along the fibres, `inward` runs from D back to the soma. */
@@ -85,16 +86,30 @@ export const RIPPLE = { amp: 3, reach: 120, wave: 14, speed: 0.08, fade: 1200 };
 // Ambient current: transverse waves [wavelength plate px, period ms, heading deg, amplitude
 // plate px]. Their sum is divergence-free, so neighbouring fibres swirl together, never apart.
 const EDDIES = [
-	[420, 11000, 20, 2.5],
-	[560, 15000, 145, 2],
-	[330, 8500, 260, 1.3]
+	[420, 11000, 20, 1.7],
+	[560, 15000, 145, 1.4],
+	[330, 8500, 260, 0.9]
 ];
+// The breeze on top of it: waves [wavelength plate px, period ms, amplitude plate px] so long that
+// the whole crown leans together. They pass from left to right, the first as the wind does
+// through the grass (grass.ts).
+const BREEZE = [
+	[1100, 7850, 5],
+	[1500, 5300, 2.4]
+];
+const CALM = 0.4; // css px per plate px below which a small drawing moves no less
+const FOOTING = 40; // css px above the tree's roots over which its limbs come free of the ground
 const f = (v: number) => v.toFixed(6);
 const eddies = EDDIES.map(([wl, , deg, amp], i) => {
 	const r = (deg * Math.PI) / 180,
 		kk = (2 * Math.PI) / wl;
-	return `o += ${f(amp)} * sin(dot(vec2(${f(kk * Math.cos(r))}, ${f(kk * Math.sin(r))}), p / uK) - uPhase[${i}]) * vec2(${f(-Math.sin(r))}, ${f(Math.cos(r))});`;
+	return `o += ${f(amp)} * sin(dot(vec2(${f(kk * Math.cos(r))}, ${f(kk * Math.sin(r))}), p / k) - uPhase[${i}]) * vec2(${f(-Math.sin(r))}, ${f(Math.cos(r))});`;
 }).join('\n\t');
+// Limbs in wind go round long flat ovals rather than to and fro on a line.
+const breeze = BREEZE.map(
+	([wl, , amp], i) =>
+		`a = uBreeze[${i}] - ${f((2 * Math.PI) / wl)} * p.x / k; o += ${f(amp)} * vec2(sin(a), .3 * cos(a));`
+).join('\n\t');
 
 const FRAME = `#version 300 es
 precision highp float;
@@ -105,6 +120,7 @@ uniform vec3 uPaper;
 `;
 const VERTEX = `${FRAME}
 uniform float uK, uGain, uRing, uAge, uFull, uBoost[6];
+uniform vec2 uBreeze;
 uniform vec3 uPhase, uStir, uPal[17], uGold;
 uniform bool uNight;
 uniform int uHide, uWaves, uMask[${WAVES}];
@@ -120,8 +136,10 @@ vec2 stray(vec2 p, float birth) {
 vec2 sway(vec2 p, float w) {
 	if (w * uGain == 0.) return p;
 	vec2 o = vec2(0);
+	float k = max(uK, ${f(CALM)}), a;
 	${eddies}
-	o *= uK;
+	${breeze}
+	o *= k;
 	vec2 r = p - uStir.xy;
 	float l = max(length(r), 1e-3);
 	o += r / l * ${f(RIPPLE.amp)} * uStir.z * exp(-l * l / ${f(RIPPLE.reach ** 2)}) * sin(l / ${f(RIPPLE.wave)} - uRing);
@@ -317,6 +335,7 @@ export function inkPoints(m: Flat) {
 		prev = new Uint32Array(n),
 		next = new Uint32Array(n);
 	const mask = (b: number) => terminals(b).reduce((bits, i) => bits | (1 << i), 0);
+	const core = m.d.indexOf(m.d.reduce((a, d) => Math.min(a, d))); // a point on the cell body
 	for (let s = 0; s + 1 < m.start.length; s++)
 		for (let i = m.start[s], end = m.start[s + 1] - 1, from = i; i <= end; i++) {
 			const p = (prev[i] = Math.max(i - 1, from)),
@@ -334,6 +353,9 @@ export function inkPoints(m: Flat) {
 		/** Writes points `at` and beads `beads`, laid out as in `laid`, into `out`. */
 		fill(out: Ink, at: ArrayLike<number>, beads: ArrayLike<number>, laid: Laid) {
 			const { xy, dotXY, sway, dotSway, births } = laid;
+			// The tree's roots are in the ground and keep still.
+			const ground = isNight() ? xy[2 * core + 1] : Infinity;
+			const free = (y: number) => Math.min(1, Math.max(0, (ground - y) / FOOTING));
 			const o = out.pieces;
 			for (let n = 0, c = 0; n < at.length; n++) {
 				const i = at[n],
@@ -349,7 +371,7 @@ export function inkPoints(m: Flat) {
 				o[c++] = (a[i] + a[q]) / 2;
 				o[c++] = (m.d[p] + m.d[i]) / 2;
 				o[c++] = (m.d[i] + m.d[q]) / 2;
-				for (const j of [p, i, q]) o[c++] = sway ? sway[j] : 0;
+				for (const j of [p, i, q]) o[c++] = sway ? sway[j] * free(xy[2 * j + 1]) : 0;
 				o[c++] = mask(m.b[i]);
 				for (const j of [p, i, q]) o[c++] = births ? births.pts[j] : 0;
 				o[c++] = w[i];
@@ -363,7 +385,7 @@ export function inkPoints(m: Flat) {
 				b[c++] = m.dots[7 * j + 2];
 				b[c++] = m.dots[7 * j + 3];
 				b[c++] = m.dots[7 * j + 5];
-				b[c++] = dotSway ? dotSway[j] : 0;
+				b[c++] = dotSway ? dotSway[j] * free(dotXY[2 * j + 1]) : 0;
 				b[c++] = mask(m.dots[7 * j + 6]);
 				b[c++] = m.term[j] < 0 ? 0 : 1;
 				b[c++] = births ? births.dots[j] : 0;
@@ -480,7 +502,7 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 				wv.inward ? wv.D : -wv.D
 			]);
 			const pal = Float32Array.from(s.pal.flat(), (v) => v / 255);
-			const phase = EDDIES.map(([, period]) => ((current.t % period) / period) * tau);
+			const phase = ([, period]: number[]) => ((current.t % period) / period) * tau;
 			const begin = (kind: keyof typeof programs) => {
 				const { p, u } = programs[kind];
 				gl.useProgram(p);
@@ -500,7 +522,8 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 				gl.uniform1i(u('uNight'), s.night ? 1 : 0);
 				gl.uniform1fv(u('uBoost'), s.boost);
 				gl.uniform1f(u('uGain'), current.gain);
-				gl.uniform3fv(u('uPhase'), phase);
+				gl.uniform3fv(u('uPhase'), EDDIES.map(phase));
+				gl.uniform2fv(u('uBreeze'), BREEZE.map(phase));
 				gl.uniform3f(u('uStir'), current.x, current.y, current.stir);
 				gl.uniform1f(u('uRing'), ((RIPPLE.speed * current.t) / RIPPLE.wave) % tau);
 				gl.uniform1i(u('uWaves'), latest.length);

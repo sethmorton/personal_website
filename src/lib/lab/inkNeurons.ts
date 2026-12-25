@@ -7,24 +7,18 @@
 // A slow current sways the outer fibres (held still at the soma and the essay dots) and the
 // pointer stirs a ripple through them. All of it rests while the art is off screen or the tab
 // hidden, and under prefers-reduced-motion.
-// Loading the page is the cell growing (grow.ts): it sends out its branches, and each essay
-// comes out of its dot once its branch has got there. Following an essay takes its branch
-// along (nerve.ts). It fires on its own every few seconds, each essay's branch sprouts spines
-// as it is read (and keeps them), and the paper (set site-wide in +layout.svelte) warms and
-// cools with the time of day.
+// Loading the page is the cell growing (grow.ts): it sends out its branches, and each essay's
+// dot opens once its branch has got there. Between day and night a seed goes from the one
+// drawing to where the other has its soma (flight.ts), and that grows out of it. Following an
+// essay takes its branch along (nerve.ts). It fires on its own every few seconds, each essay's
+// branch sprouts spines as it is read (and keeps them), and the paper (set site-wide in
+// +layout.svelte) warms and cools with the time of day.
 
 import { ALL, GROWN, RIPPLE, waveStrength, type Births, type Moment, type Wave } from './inkGl';
-import {
-	arrivalBirths,
-	GAVE_UP,
-	LATE,
-	sincePaint,
-	stripBirths,
-	treeBirths,
-	untilLanded
-} from './grow';
-import { isNight, onLight } from './daylight';
-import { fitFigure, fitPage, fitSapling, fitStrip, fitTree, textBoxes, type Fit } from './fit';
+import { growth, sincePaint, stripBirths, untilLanded } from './grow';
+import { isNight, onLight, onTurn } from './daylight';
+import { fitDrawing, fitStrip, somaOf, textBoxes, twigOf, type Fit } from './fit';
+import { windSeed } from './flight';
 import {
 	recall,
 	remember,
@@ -34,7 +28,7 @@ import {
 	spineSites,
 	type Spine
 } from './living';
-import { cellReady, prepare, type Cell } from './nerve';
+import { cellReady, noMargin, prepare, type Cell } from './nerve';
 import { thePlate, theSurface, type Plate } from './surface';
 import './ink.css'; // what shows before the ink, and how the page arrives
 
@@ -90,6 +84,13 @@ export function mountInk({
 		stripFrom = 0,
 		stripDone = false; // as it is on its canvas, nothing moving
 	let laid = false;
+	// The light changing: the seed is on its way to a drawing that is still to grow.
+	const seed = windSeed(home.querySelector('[data-flight] svg')!);
+	let aloft = false,
+		turned = false, // it has yet to fire for the first time
+		shut = false, // the blossoms wait for their limbs
+		shown = isNight(),
+		fitted: Fit;
 	/** The essay whose branch nerve.ts is carrying, or -1, and whether it is coming back. */
 	let away = -1,
 		coming = false;
@@ -138,25 +139,26 @@ export function mountInk({
 	};
 
 	/** Draws the cell as it is at this moment. */
-	const draw = (now = performance.now()) => {
+	const draw = (now = performance.now(), showFigure = true) => {
 		if (!laid) return;
 		const { sheet, laid: at } = main;
-		if (now < sprouting) {
+		if (showFigure && now < sprouting) {
 			const { meta } = plate!;
 			main.ink('spines', spineInk(meta, spines, born, learned, at!.xy, sheet.k, now, reduce));
 		}
 		waves = waves.filter((wv) => waveStrength(wv, now) > 0);
-		// The figure's lines are drawn a little heavier on phones.
-		sheet.boost = phone ? boost.map((v) => v * 1.3) : boost;
 		const moment: Moment = {
-			age: waiting ? UNSEEN : growFrom ? now - growFrom : GROWN,
+			age: waiting || aloft ? UNSEEN : growFrom ? now - growFrom : GROWN,
 			current: current(),
 			waves,
 			now,
 			gone: phone ? -1 : away,
 			full: 1
 		};
-		main.draw(moment);
+		if (showFigure) {
+			sheet.boost = phone ? boost.map((v) => v * 1.3) : boost;
+			main.draw(moment);
+		}
 		const still = !waves.length && !stripFrom;
 		if (!phone || !strip().laid || (still && stripDone)) return;
 		strip().sheet.boost = boost;
@@ -176,17 +178,18 @@ export function mountInk({
 		phone = phoneQuery.matches;
 		const { meta } = plate;
 		const night = isNight();
-		const fit = phone
-			? night
-				? fitSapling(meta, home, figure)
-				: fitFigure(meta, figure)
-			: (night ? fitTree : fitPage)(meta, home, essays);
+		const fit = fitDrawing(meta, home, figure, essays, phone);
+		if (seed.up && night !== shown) sow(night);
+		else if (!phone && !growFrom && !aloft) open();
+		shown = night;
+		fitted = fit;
 		const boxes = textBoxes(home, figure);
 		if (phone) strip().put(branches);
 		const beside = phone && fitStrip(meta, branches, essays, STRIP);
 		const placed = await Promise.all([
 			main.lay(plate, fit, boxes, true, (...xy) => {
-				if (waiting) arrive(night ? xy : undefined, fit);
+				if (waiting) arrive(xy, fit);
+				else if (aloft) births = growth(meta, xy, fit, 0);
 				return births;
 			}),
 			beside && strip().lay(plate, beside, [], false, (xy) => stripBirths(meta.fibres, xy))
@@ -206,18 +209,23 @@ export function mountInk({
 	const ready = () => {
 		withdraw ??= cellReady(cell);
 		clearTimeout(ahead);
-		if (!reduce) ahead = window.setTimeout(prepare, 900);
+		if (!reduce && !matchMedia(noMargin).matches) ahead = window.setTimeout(prepare, 900);
 	};
 
 	/** The whole cell is drawn: nothing is growing any more. */
 	const settle = () => {
 		growFrom = 0;
 		births = undefined;
-		if (!phone) {
+		if (figure.dataset.painted === 'growing') figure.dataset.painted = 'grown';
+		if (phone) watchStrip();
+		else {
+			open();
 			setTimeout(() => home.classList.remove('arriving'), 400); // the last essay is still coming out
 			ready();
 		}
 		draw();
+		if (turned && !reduce) spark(1, V_SIGNAL);
+		turned = false;
 		clearTimeout(idle);
 		idle = 0;
 		resume();
@@ -226,36 +234,69 @@ export function mountInk({
 		stripFrom = 0;
 		stripWaiting = stripDone = false;
 		home.classList.remove('arriving');
+		open();
 		if (laid) ready();
 		draw();
 	};
-	/** Any scroll, key or press: everything is simply there. */
+	/** Everything is simply there. */
 	const finish = () => {
-		if (!waiting && !growFrom) return;
-		waiting = false;
+		if (!waiting && !growFrom && !aloft) return;
+		const turning = aloft;
+		if (aloft) seed.stop();
+		waiting = aloft = false;
 		born = born.map((list) => list.map(() => -Infinity));
-		if (growFrom) settle();
+		if (growFrom || turning) settle();
 		if (!phone) home.classList.remove('arriving');
 	};
 
-	/**
-	 * The cell starts to grow, unless the essays have had to come out without it. A tree, laid
-	 * out at `xy`, waits for its seed to land.
-	 */
-	const arrive = (xy: Float32Array[] | undefined, { warp }: Fit) => {
-		const { meta } = plate!,
-			since = sincePaint();
-		births =
-			xy && 'dst' in warp
-				? treeBirths(meta.fibres, xy, warp.dst[0], since)
-				: arrivalBirths(meta.fibres, meta.w.length, since);
-		if (since > GAVE_UP) home.classList.remove('arriving');
-		else if (since > LATE) for (const li of essays) li.classList.add('here');
-		waiting = false;
-		growFrom = performance.now() + (xy ? untilLanded(since) : 0);
+	/** The spines come out after the tips have passed. */
+	const sprout = () => {
 		born = born.map((list, e) =>
 			list.map((_, n) => growFrom + births!.pts[spines[e][n].seg] + 250)
 		);
+	};
+	/** The drawing, laid out at `xy`, starts to grow; a tree waits for its seed to land. */
+	const arrive = (xy: Float32Array[], fit: Fit) => {
+		const since = sincePaint();
+		births = growth(plate!.meta, xy, fit, since);
+		waiting = false;
+		growFrom = performance.now() + (isNight() ? untilLanded(since) : 0);
+		sprout();
+	};
+
+	/** The light has changed with a seed in the air: the new drawing is to grow out of it. */
+	const sow = (night: boolean) => {
+		aloft = turned = true;
+		if (phone) stripWaiting = true;
+		stripFrom = 0;
+		if (!night) return;
+		shut = true;
+		for (const li of essays) li.classList.add('away');
+	};
+	const land = () => {
+		seed.plant();
+		aloft = false;
+		growFrom = performance.now();
+		sprouting = growFrom + 5 * SPROUT_MS;
+		sprout();
+		if (phone) watchStrip();
+		wake();
+	};
+	/** Lets every blossom open. */
+	const open = () => {
+		if (!shut) return;
+		shut = false;
+		for (const li of essays) li.classList.remove('away');
+	};
+	/** A place on the drawing, on the page. */
+	const onPage = ([x, y]: number[]): [number, number] => {
+		const at = figure.getBoundingClientRect(),
+			page = home.getBoundingClientRect();
+		return [at.left - page.left + x, at.top - page.top + y];
+	};
+	const endTurn = () => {
+		seed.stop();
+		finish();
 	};
 
 	/** Whether the art can be seen: on screen and in a visible tab. */
@@ -288,18 +329,14 @@ export function mountInk({
 	// Spontaneous activity: the cell fires every 5–9 s, scheduled off the frame loop.
 	function tick() {
 		idle = window.setTimeout(tick, 5000 + Math.random() * 4000);
-		if (growFrom || stripFrom || away >= 0) return;
-		waves.push({
-			mask: ALL,
-			t0: performance.now(),
-			v: V_IDLE,
-			inward: false,
-			D: 900,
-			strength: 0.6,
-			hover: false
-		});
+		if (growFrom || stripFrom || aloft || away >= 0) return;
+		spark(0.6, V_IDLE);
 		wake();
 	}
+	const spark = (strength: number, v: number) => {
+		const t0 = performance.now();
+		waves.push({ mask: ALL, t0, v, inward: false, D: 900, strength, hover: false });
+	};
 
 	/** Essay i fires: its signal runs back to the soma, the rings darken, then it travels out to the related essays. */
 	const fire = (i: number) => {
@@ -384,25 +421,28 @@ export function mountInk({
 		const busy = run && (growing || waves.length > 0 || tide - pointer.t < 3 * RIPPLE.fade);
 		if (run && (busy || now - drawn >= FRAME_MS - 8)) {
 			drawn = now;
-			draw(now);
+			draw(now, visiblePlates.has(figure));
 		}
 		// Growth, signals and ripples run on animation frames; the slow current alone is stepped by a
 		// timer, as a standing animation-frame loop keeps the compositor busy even between steps.
 		if (fading || busy) wake();
-		else if (run && main.alive) calm = window.setTimeout(wake, FRAME_MS - 10);
+		else if (run && main.alive && visiblePlates.has(figure))
+			calm = window.setTimeout(wake, FRAME_MS - 10);
 	}
 
-	/** Lets out each essay whose branch has got to its dot. */
+	/** Opens the dot of each essay whose branch has got to it. */
 	const reached = (b: Births, ms: number) =>
 		essays.forEach((li, i) => {
-			if (ms > b.dots[plate!.meta.term.indexOf(i)] + 60) li.classList.add('here');
+			if (ms <= b.dots[plate!.meta.term.indexOf(i)] + 60) return;
+			li.classList.add('here');
+			if (shut) li.classList.remove('away');
 		});
 
 	const cell: Cell = {
 		release(e, back) {
 			const from = phone ? strip() : main;
 			if (!laid || !from.laid || !from.alive) return;
-			if (growFrom) settle();
+			endTurn();
 			if (stripWaiting || stripFrom) settleStrip();
 			cancel();
 			waves = [];
@@ -441,8 +481,6 @@ export function mountInk({
 	const off = new AbortController(),
 		{ signal } = off;
 	home.addEventListener('pointermove', stir, { passive: true, signal });
-	for (const type of ['pointerdown', 'keydown', 'wheel', 'touchmove', 'scroll'])
-		addEventListener(type, finish, { passive: true, capture: true, signal });
 	const onVisibility = () => (visible() ? resume() : suspend());
 	document.addEventListener('visibilitychange', onVisibility, { signal });
 	const io = new IntersectionObserver((entries) => {
@@ -456,7 +494,7 @@ export function mountInk({
 	// The strip starts growing when its first essay is well on screen.
 	const stripSeen = new IntersectionObserver(
 		([entry]) => {
-			if (!entry.isIntersecting || !stripWaiting || !phone) return;
+			if (!entry.isIntersecting || aloft || !stripWaiting || !phone) return;
 			if (!strip().laid) return void (stripWaiting = false);
 			stripWaiting = false;
 			stripFrom = performance.now();
@@ -465,13 +503,18 @@ export function mountInk({
 		{ rootMargin: '0px 0px -30% 0px' }
 	);
 	stripSeen.observe(branches);
+	/** Asks again whether it is on screen, now that something waits for that. */
+	const watchStrip = () => {
+		stripSeen.unobserve(branches);
+		stripSeen.observe(branches);
+	};
 	// Reduced motion switched on: everything stops, whole and at rest; off: it comes alive again.
 	const onMotion = () => {
 		reduce = motionQuery.matches;
 		cancel();
 		waves = [];
 		suspend();
-		finish();
+		endTurn();
 		settleStrip();
 		lit.forEach((_, i) => {
 			lit[i] = i === hovered ? 1 : 0;
@@ -483,11 +526,24 @@ export function mountInk({
 
 	const ro = new ResizeObserver(() => {
 		if (!size || size === `${home.clientWidth}x${home.clientHeight}`) return;
+		if (seed.up) endTurn();
 		clearTimeout(resize);
 		resize = window.setTimeout(layout, 120);
 	});
 	ro.observe(home);
 	onLight.add(layout);
+	const stay = onTurn({
+		async leave() {
+			finish();
+			if (reduce || !laid || !main.alive || away >= 0 || !visiblePlates.has(figure)) return;
+			await seed.leave(onPage((shown ? twigOf : somaOf)(fitted)), shown ? -1 : 1);
+		},
+		cross() {
+			if (!aloft) return seed.stop();
+			seed.sail(onPage(somaOf(fitted))).then((landed) => landed && land());
+		},
+		end: endTurn
+	});
 
 	main.put(figure);
 	// The dots are placed beside the titles, so the words must be in their own font first.
@@ -509,7 +565,7 @@ export function mountInk({
 			if (reduce) {
 				lit[i] = on ? 1 : 0;
 				showLit(i);
-			} else if (on && laid && !growFrom && away < 0) fire(i);
+			} else if (on && laid && !growFrom && !aloft && away < 0) fire(i);
 			else {
 				cancel();
 				wake(); // let the title fade out
@@ -520,6 +576,7 @@ export function mountInk({
 			strengthen(i, 0.2);
 		},
 		destroy() {
+			stay();
 			dead = true;
 			cancelAnimationFrame(raf);
 			for (const id of [...timers, idle, resize, calm, ahead]) clearTimeout(id);

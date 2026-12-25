@@ -12,8 +12,7 @@
 	import traceUrl from '$lib/lab/trace.json?url';
 
 	const RELATED = [[1, 2], [0, 2], [0, 1], [4], [3]];
-	// The page arrives with the cell growing in only when it is loaded, not when it is come back
-	// to: a loaded page is already in the document when this runs.
+	// Only the server-rendered homepage enters with the cell still growing.
 	const arriving = !browser || !!document.querySelector('main.arriving');
 	let home: HTMLElement;
 	let figure: HTMLElement;
@@ -222,7 +221,6 @@
 			transition: stroke-dashoffset 560ms cubic-bezier(0.6, 0, 0.2, 1) 60ms;
 		}
 	}
-	/* One line: sized so name plus portrait fit the bio column at every width. */
 	h1 {
 		font: 400 clamp(48px, 4.7cqw, 172px) / 0.91 var(--font-display);
 		letter-spacing: -0.045em;
@@ -240,7 +238,6 @@
 	.home :global(a) {
 		color: var(--blue);
 		cursor: pointer;
-		touch-action: manipulation;
 		-webkit-tap-highlight-color: rgb(40 97 122 / 12%);
 		text-decoration: none;
 	}
@@ -374,8 +371,6 @@
 		letter-spacing: -0.035em;
 		color: color-mix(in srgb, var(--ink) calc(var(--lit, 0) * 100%), var(--blue));
 	}
-	/* This ring surrounds the existing canvas terminal, centered exactly 20px left and level
-	   with the middle of the title's first line (half its 1.25 line-height; see fit.ts). */
 	.essay-title::before {
 		content: '';
 		position: absolute;
@@ -457,6 +452,20 @@
  			line-height: 1.35;
  		}
  	}
+	@media (pointer: coarse) and (min-width: 761px) {
+		.writing-heading a {
+			margin-block: -12px;
+		}
+	}
+	@media (max-width: 760px), (pointer: coarse) {
+		nav a, footer a, .writing-heading a {
+			min-height: 44px;
+		}
+		.social-icon {
+			justify-content: center;
+			min-width: 44px;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.home :global(a),
 		.pen-link,
@@ -525,8 +534,9 @@
 		nav {
 			order: -1;
 			margin: 0 0 1.1rem;
+			max-width: calc(100% - 44px);
 			font-size: clamp(1rem, 4.7vw, 1.25rem);
-			column-gap: 1.4em;
+			column-gap: clamp(0.75rem, 4vw, 1.4em);
 		}
 		.bio {
 			font-size: var(--text-body);
@@ -536,15 +546,6 @@
 		footer {
 			margin: 0.75rem 0 0 -12px;
 			column-gap: 0.25rem;
-		}
-		nav a,
-		footer a,
-		.writing-heading a {
-			min-height: 44px;
-		}
-		.social-icon {
-			justify-content: center;
-			min-width: 44px;
 		}
 		.social-icon svg {
 			width: 20px;

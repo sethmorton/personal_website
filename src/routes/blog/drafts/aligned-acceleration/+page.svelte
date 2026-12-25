@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
 	import BlogPost from '$lib/blog/components/BlogPost.svelte';
 	import SEO from '$lib/blog/components/SEO.svelte';
-	import content from '$lib/blog/content/aligned_acceleration.txt?raw';
+	import content from '$lib/blog/content/aligned_acceleration.txt?article';
 
 	let article: HTMLDivElement;
 	let headings = $state<{ id: string; label: string; level: string }[]>([]);
@@ -73,7 +72,7 @@
 			{content}
 			title="Aligned Acceleration"
 			publishDate="Draft, September 2026"
-			onClose={() => goto('/blog')}
+			backHref="/blog"
 		/>
 	</div>
 </div>

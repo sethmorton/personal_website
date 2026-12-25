@@ -1,31 +1,38 @@
 <script lang="ts">
-	import MarkdownIt from 'markdown-it';
-	import katex from 'katex';
-	import { ANIMS } from '$lib/blog/anim';
+	import type { Article } from '$lib/blog/render';
+	import 'katex/dist/katex.min.css';
 	import VariantFigure from '$lib/blog/anim/VariantFigure.svelte';
 	import BlogToc from '$lib/blog/components/BlogToc.svelte';
 	import HeroHiss from '$lib/blog/components/HeroHiss.svelte';
- 	import '$lib/styles/prose.css';
+	import '$lib/styles/prose.css';
+
+	const heroes = import.meta.glob<string>('../heroes/*.webp', {
+		eager: true,
+		query: '?url',
+		import: 'default'
+	});
 	let {
 		publishDate,
 		content,
-		onClose,
+		backHref,
+		restoreScroll = false,
 		title = '',
 		image = '',
 		teaser = '',
 		hiss = false
+	}: {
+		publishDate: string;
+		content: Article;
+		backHref: string;
+		restoreScroll?: boolean;
+		title?: string;
+		image?: string;
+		teaser?: string;
+		hiss?: boolean;
 	} = $props();
 
-	// If the post opens with a markdown heading, use it as the hero title (so the
-	// casing stays in the author's voice) and strip that line from the body so it
-	// is not rendered twice. Anchored to the start: posts that open with prose
-	// keep their full body and fall back to the passed-in title.
-	const headingMatch = $derived(content.match(/^\s*#{1,6}\s+(.+?)\s*#*\s*(?:\r?\n|$)/));
-	const heroTitle = $derived(headingMatch ? headingMatch[1].trim() : (title ?? ''));
-	const bodyContent = $derived(
-		headingMatch ? content.slice(headingMatch[0].length).replace(/^\s+/, '') : content
-	);
-
+	const heroTitle = $derived(content.title ?? title);
+	const mobileImage = $derived(heroes[image.replace('/blog/', '../heroes/')]);
 	const MONTHS = [
 		'January',
 		'February',
@@ -46,148 +53,33 @@
 		return `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}`;
 	};
 	const formattedDate = $derived(formatDate(publishDate));
-	// Initialize markdown-it without the katex plugin
-	// Enable `breaks: true` so single newlines in the source are
-	// converted to <br> like GitHub-flavored markdown.
-	const md = new MarkdownIt({
-		html: true,
-		linkify: true,
-		typographer: true,
-		breaks: true
-	});
-	// Every link, including linkified bare URLs, opens in a new tab.
-	md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
-		tokens[idx].attrSet('target', '_blank');
-		tokens[idx].attrSet('rel', 'noopener');
-		return self.renderToken(tokens, idx, options);
-	};
-
-	// Define the delimiters for math expressions
-	const mathDelimiters = [
-		{ left: '$$', right: '$$', display: true },
-		{ left: '$', right: '$', display: false },
-		{ left: '\\(', right: '\\)', display: false },
-		{ left: '\\[', right: '\\]', display: true },
-		{ left: '\\begin{equation}', right: '\\end{equation}', display: true },
-		{ left: '\\begin{align}', right: '\\end{align}', display: true },
-		{ left: '\\begin{alignat}', right: '\\end{alignat}', display: true },
-		{ left: '\\begin{gather}', right: '\\end{gather}', display: true },
-		{ left: '\\begin{CD}', right: '\\end{CD}', display: true }
-	];
-
-	// Function to escape regex special characters
-	const escapeRegex = (str: string) => str.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-
-	// Function to create regex for finding math expressions
-	const createMathRegex = (delim: { left: string; right: string }) => {
-		const left = escapeRegex(delim.left);
-		const right = escapeRegex(delim.right);
-		// Use [\s\S]*? so the regex matches across newlines as well
-		// (the dot does not match newlines by default).
-		return new RegExp(`${left}([\\s\\S]*?)${right}`, 'g');
-	};
-
-	// Function to render math expressions
-	const renderMath = (content: string, display: boolean) => {
-		try {
-			return katex.renderToString(content, {
-				displayMode: display,
-				throwOnError: false,
-				errorColor: '#cc0000'
-			});
-		} catch (error) {
-			console.error('KaTeX error:', error);
-			return `<span class="katex-error">${content}</span>`;
-		}
-	};
-
-	// Rendered body, split at [[anim: name]] markers so live canvas figures can be
-	// mounted between {@html} segments (scripts never run inside {@html}).
-	type Segment = { html: string } | { anim: string };
 	let filmOpen = $state(false);
-	const segments = $derived.by((): Segment[] => {
-		// First pass: Replace math expressions with placeholders
-		let processedContent = bodyContent;
-		const mathExpressions: Array<{ placeholder: string; math: string; display: boolean }> = [];
-		let placeholderCounter = 0;
-
-		mathDelimiters.forEach((delimiter) => {
-			const regex = createMathRegex(delimiter);
-			processedContent = processedContent.replace(regex, (match = '', math = '') => {
-				const placeholder = `MATH_PLACEHOLDER_${placeholderCounter++}`;
-				mathExpressions.push({
-					placeholder,
-					math,
-					display: delimiter.display
-				});
-				return placeholder;
-			});
-		});
-
-		// Expandable notes share one renderer. Gray dots carry short definitions.
-		let sidenoteCounter = 0;
-		processedContent = processedContent.replace(
-			/\[\[sn(-gray)?:([\s\S]*?)\]\]/g,
-			(_match: string, gray: string | undefined, body: string = '') => {
-				const n = ++sidenoteCounter;
-				const inner = md.renderInline(String(body).trim());
-				return (
-					`<span class="sn${gray ? ' sn-gray' : ''}">` +
-					`<input type="checkbox" id="sn-${n}" class="sn-toggle" aria-label="Toggle sidenote ${n}" />` +
-					`<label for="sn-${n}" class="sn-dot" aria-label="Toggle sidenote ${n}">${n}</label>` +
-					`<span class="sn-body">${inner}</span>` +
-					`</span>`
-				);
-			}
-		);
-
-		// Anim pass: [[anim: name]] becomes a block-level placeholder markdown-it
-		// passes through verbatim (html: true); split on it after rendering.
-		processedContent = processedContent.replace(
-			/\[\[anim:\s*([a-z]+(?:\/[a-z_]+)?)\s*\]\]/g,
-			(_m: string, name: string) => {
-				const [group, variant] = name.split('/');
-				return ANIMS[group] && (!variant || ANIMS[group].some((v) => v.name === variant))
-					? `\n\n<div data-anim="${name}"></div>\n\n`
-					: '';
-			}
-		);
-
-		// Second pass: Render markdown
-		let html = md.render(processedContent);
-
-		// Third pass: Replace placeholders with rendered math
-		mathExpressions.forEach(({ placeholder, math, display }) => {
-			const renderedMath = renderMath(math, display);
-			html = html.replace(placeholder, renderedMath);
-		});
-
-		return html
-			.split(/<div data-anim="([a-z]+(?:\/[a-z_]+)?)"><\/div>/)
-			.map((part, i) => (i % 2 ? { anim: part } : { html: part }));
-	});
 </script>
-
-<svelte:head>
-	<link
-		rel="stylesheet"
-		href="https://cdn.jsdelivr.net/npm/katex@0.16.18/dist/katex.min.css"
-		integrity="sha384-veTAhWILPOotXm+kbR5uY7dRamYLJf58I7P+hJhjeuc7hsMAkJHTsPahAl0hBST0"
-		crossorigin="anonymous"
-	/>
-</svelte:head>
 
 <div class="post-shell">
 	<BlogToc />
 	<div class="post-nav page-nav">
-		<button class="text-link" onclick={() => onClose()}> Back </button>
+		<a
+			class="text-link"
+			href={backHref}
+			onclick={(event) => {
+				if (!restoreScroll || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+				event.preventDefault();
+				history.back();
+			}}>Back</a
+		>
 	</div>
 	<article class="post-content">
 		<header class="blog-hero">
 			{#if image}
 				<div class="hero-figure">
 					{#if hiss}<HeroHiss />{/if}
-					<img src={image} alt="Illustration for {heroTitle}" />
+					<picture>
+						{#if mobileImage}
+							<source media="(max-width: 760px)" srcset={mobileImage} />
+						{/if}
+						<img src={image} alt="Illustration for {heroTitle}" fetchpriority="high" />
+					</picture>
 				</div>
 			{/if}
 			<span class="hero-rule" aria-hidden="true"></span>
@@ -216,7 +108,7 @@
 		</header>
 
 		<div class="blog-prose">
-			{#each segments as seg}
+			{#each content.segments as seg}
 				{#if 'anim' in seg}
 					<VariantFigure group={seg.anim} />
 				{:else}
@@ -240,9 +132,6 @@
 		padding: 16px 24px 96px;
 	}
 
-	/* Centered article header: existing specimen image, theme rule, serif title, sans date.
-	   Entrance is a single orchestrated sequence: specimen surfaces, rules draw
-	   outward, title rises, meta fades. Runs once per post view. */
 	.blog-hero {
 		display: flex;
 		flex-direction: column;
@@ -254,20 +143,23 @@
 	.hero-figure {
 		position: relative;
 		margin: 0 0 3rem;
-		display: flex;
-		justify-content: center;
-		animation: hero-surface 0.9s var(--ease-out) both;
+		width: 100%;
+		height: 300px;
+	}
+
+	.hero-figure picture {
+		display: block;
+		height: 100%;
 	}
 
 	.hero-figure img {
 		position: relative;
 		display: block;
-		width: auto;
-		max-width: 70%;
-		max-height: 300px;
+		width: 70%;
+		height: 100%;
+		margin: auto;
+		object-fit: contain;
 		filter: var(--art);
-		/* Images are pre-processed to a transparent-background indigo duotone, so
-		   the specimen floats on the page with no frame and needs no filtering. */
 		animation: hero-drift 14s ease-in-out 1.2s infinite;
 	}
 
@@ -309,7 +201,6 @@
 		height: 1px;
 		background: var(--rule);
 		opacity: 0.9;
-		animation: hero-rule-draw 0.7s var(--ease-out) 0.25s both;
 	}
 
 	.hero-title {
@@ -321,7 +212,6 @@
 		letter-spacing: -0.005em;
 		color: var(--ink);
 		text-wrap: balance;
-		animation: hero-rise 0.8s var(--ease-out) 0.35s both;
 	}
 
 	.hero-meta {
@@ -329,41 +219,7 @@
 		font-family: var(--font-ui);
 		font-size: var(--text-meta);
 		color: var(--muted);
-		animation: hero-rise 0.8s var(--ease-out) 0.5s both;
 	}
-
-	@keyframes hero-surface {
-		from {
-			opacity: 0;
-			transform: translateY(10px) scale(0.985);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0) scale(1);
-		}
-	}
-
-	@keyframes hero-rule-draw {
-		from {
-			transform: scaleX(0);
-		}
-		to {
-			transform: scaleX(1);
-		}
-	}
-
-	@keyframes hero-rise {
-		from {
-			opacity: 0;
-			transform: translateY(12px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-
-	/* The radiolarian drifts, barely: it is a specimen suspended in fluid. */
 	@keyframes hero-drift {
 		0%,
 		100% {
@@ -375,11 +231,7 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.hero-figure,
-		.hero-figure img,
-		.hero-rule,
-		.hero-title,
-		.hero-meta {
+		.hero-figure img {
 			animation: none;
 		}
 	}
@@ -396,9 +248,7 @@
 		}
 		.hero-figure {
 			margin-bottom: 1.6rem;
-		}
-		.hero-figure img {
-			max-height: clamp(130px, 21svh, 200px);
+			height: clamp(130px, 21svh, 200px);
 		}
 		.hero-rule {
 			display: none;

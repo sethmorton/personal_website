@@ -1,5 +1,5 @@
-/* What the homepage shows before and while the ink arrives. Text is server-rendered, so the name
-   and bio are readable throughout, and without scripts or motion all of it is. */
+/* What the homepage shows before and while the ink arrives. Text is server-rendered and never
+   waits for it: every word can be read and every link followed from the first paint on. */
 
 /* The canvases (surface.ts) fill their places. They are opaque, painted on the page's paper. */
 :is(.ink, .branches) canvas {
@@ -25,23 +25,10 @@
 		opacity: 0;
 	}
 }
-/* ...unless the cell is about to grow there (grow.ts). Further down, each essay is grey until
-   its branch reaches it; then its title inks and the ring opens around its dot. */
+/* ...unless the cell is about to grow there (grow.ts). */
 @media (max-width: 760px) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
 	.arriving .ink {
 		background: none;
-	}
-	.arriving .essay-title,
-	.arriving .essay-title::before {
-		transition: 450ms var(--ease-out);
-		transition-property: color, opacity, transform;
-	}
-	.arriving li:not(.here) .essay-title {
-		color: var(--muted);
-	}
-	.arriving li:not(.here) .essay-title::before {
-		opacity: 0;
-		transform: scale(0.2);
 	}
 }
 
@@ -64,46 +51,31 @@
 }
 
 /* The page arriving: `main.arriving` is in the served HTML, and inkNeurons.ts gives an essay
-   `here` when its branch has reached its dot, so that it comes out of it. Should no branch
-   ever come, the essays come by themselves (GAVE_UP in grow.ts). */
-@media (min-width: 761px) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-	.arriving :is(li a, .writing-heading) {
-		mask: linear-gradient(90deg, #000 45%, transparent 62%) 0 0 / 260% 100% no-repeat;
-		animation: come 620ms var(--ease-out) 2.3s backwards;
+   `here` when its branch has reached its dot. The ring opens around it (at night the blossom,
+   Blossom.svelte) and the title takes the colour of the new growth for a moment. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+	.arriving .essay-title::before {
+		transition: 450ms var(--ease-out);
+		transition-property: opacity, transform;
 	}
-	.arriving li.here a,
-	.arriving:has(li:first-child.here) .writing-heading {
-		animation: come-now 620ms var(--ease-out);
-	}
-	.arriving li.here .essay-title::before {
-		animation: open 520ms var(--ease-out) backwards;
-	}
-	.arriving li.here .essay-description {
-		animation: follow 620ms var(--ease-out) 110ms backwards;
-	}
-}
-@keyframes come {
-	from {
-		opacity: 0;
-		mask-position: 100% 0;
-		pointer-events: none;
-	}
-}
-@keyframes come-now {
-	from {
-		mask-position: 100% 0;
-		translate: -7px 0;
-	}
-}
-@keyframes open {
-	from {
+	.arriving li:not(.here) .essay-title::before {
 		opacity: 0;
 		transform: scale(0.2);
 	}
+	.arriving li.here .essay-title {
+		animation: reached 800ms ease-out;
+	}
+	:root[data-night] .arriving li.here .essay-title {
+		animation-name: reached-at-night;
+	}
 }
-@keyframes follow {
-	from {
-		opacity: 0;
-		translate: -5px 0;
+@keyframes reached {
+	20% {
+		color: var(--ink);
+	}
+}
+@keyframes reached-at-night {
+	20% {
+		color: var(--gold);
 	}
 }

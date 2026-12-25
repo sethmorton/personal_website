@@ -12,7 +12,7 @@
 	type="article"
 />
 
-<main class="site-page manuscript reveal">
+<main class="site-page manuscript">
 	<nav class="page-nav" aria-label="Back"><a class="text-link" href="/">← Home</a></nav>
 	<header class="page-header">
 		<h1 class="page-title">Personal philosophy</h1>

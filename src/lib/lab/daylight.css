@@ -1,0 +1,156 @@
+/* The light changing (daylight.ts), over the page as it was and as it will be. `data-turning`
+   is `fade`, or on the homepage `day` or `night`: then the wind blows the old light away to one
+   side, its soft edge going across the page. The words stay where they are and change colour as
+   it passes, while the sky, the drawing and the grass move along with it. */
+
+:root[data-turning]::view-transition {
+	pointer-events: none;
+}
+:root[data-turning='fade']::view-transition-old(root),
+:root[data-turning='fade']::view-transition-new(root) {
+	animation-duration: var(--motion-enter);
+}
+
+:root[data-turning='day'] {
+	--wind: -1;
+	--old-ink: lighten;
+	--old-stars: 3;
+}
+:root[data-turning='night'] {
+	--wind: 1;
+	--old-ink: darken;
+	--old-stars: 1;
+}
+/* What is there afterwards... */
+:root:is([data-turning='day'], [data-turning='night']) {
+	--turn: 900ms cubic-bezier(0.45, 0, 0.3, 1) both;
+	view-transition-name: coming;
+}
+:root:is([data-turning='day'], [data-turning='night']) .grass {
+	view-transition-name: coming-grass;
+}
+:root:is([data-turning='day'], [data-turning='night']) .stars {
+	view-transition-name: stars;
+}
+:root:is([data-turning='day'], [data-turning='night']) .orb {
+	view-transition-name: orb;
+}
+:root:is([data-turning='day'], [data-turning='night']) [data-flight] {
+	view-transition-name: wind-seed;
+}
+/* ...and before. */
+:root:is([data-turning='day'][data-night], [data-turning='night']:not([data-night])) {
+	view-transition-name: leaving;
+}
+:root:is([data-turning='day'][data-night], [data-turning='night']:not([data-night])) .grass {
+	view-transition-name: leaving-grass;
+}
+:root:is([data-turning='day'][data-night], [data-turning='night']:not([data-night])) .ink {
+	view-transition-name: leaving-cell;
+}
+
+/* The old light is a sheet a quarter wider than the page, fading out over that quarter. The
+   sheet goes, and the picture on it goes back by as much: only its edge moves. */
+::view-transition-group(leaving),
+::view-transition-group(leaving-grass) {
+	z-index: 2;
+	left: calc(-12.5% * (1 + var(--wind)));
+	width: 125%;
+	mask: linear-gradient(calc(-90deg * var(--wind)), #000 87%, transparent 93%);
+	animation: turn-sheet var(--turn);
+}
+::view-transition-image-pair(leaving),
+::view-transition-image-pair(leaving-grass) {
+	left: calc(10% * (1 + var(--wind)));
+	right: calc(10% * (1 - var(--wind)));
+}
+::view-transition-old(leaving) {
+	animation: turn-stay var(--turn);
+}
+::view-transition-old(leaving-grass) {
+	--stay: -113%;
+	animation: turn-stay var(--turn);
+}
+::view-transition-new(coming) {
+	animation: none;
+}
+::view-transition-group(coming-grass) {
+	z-index: 1;
+}
+::view-transition-new(coming-grass) {
+	animation: turn-in var(--turn);
+}
+/* The drawing is under the words, so only its ink shows. */
+::view-transition-group(leaving-cell) {
+	z-index: 3;
+	mix-blend-mode: var(--old-ink);
+}
+@media (min-width: 761px) {
+	:root[data-turning='night']::view-transition-group(leaving-cell) {
+		mask: linear-gradient(to right, black calc(var(--ink-edge) - 16px), transparent var(--ink-edge));
+	}
+	:root[data-turning='day']::view-transition-group(leaving-cell) {
+		mask: linear-gradient(to right, transparent var(--ink-edge), black calc(var(--ink-edge) + 16px));
+	}
+}
+::view-transition-old(leaving-cell),
+::view-transition-old(stars) {
+	animation: turn-away var(--turn);
+}
+::view-transition-group(stars) {
+	z-index: var(--old-stars);
+}
+::view-transition-new(stars) {
+	animation: turn-in var(--turn);
+}
+/* The moon goes, and the sun comes after it. */
+::view-transition-group(orb) {
+	z-index: 4;
+}
+::view-transition-old(orb),
+::view-transition-new(orb) {
+	--far: clamp(36px, 4.5vw, 90px);
+	animation: turn-away var(--turn);
+	mix-blend-mode: normal;
+}
+::view-transition-new(orb) {
+	animation-name: turn-in, turn-show;
+}
+/* The seed flies on over all of it, live (flight.ts). */
+::view-transition-group(wind-seed) {
+	z-index: 5;
+	animation: none;
+}
+::view-transition-old(wind-seed) {
+	display: none;
+}
+::view-transition-new(wind-seed) {
+	animation: none;
+}
+
+@keyframes turn-sheet {
+	to {
+		translate: calc(100% * var(--wind)) 0;
+	}
+}
+@keyframes turn-stay {
+	to {
+		translate: calc(var(--stay, -125%) * var(--wind)) 0;
+	}
+}
+@keyframes turn-away {
+	to {
+		opacity: 0;
+		translate: calc(var(--far, 12%) * var(--wind)) 0;
+	}
+}
+@keyframes turn-in {
+	from {
+		translate: calc(var(--far, 12%) * -1 * var(--wind)) 0;
+	}
+}
+@keyframes turn-show {
+	from {
+		opacity: 0;
+	}
+}

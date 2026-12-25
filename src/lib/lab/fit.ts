@@ -2,6 +2,7 @@
 // to bend the plate so the soma, the five axon dots and the drawing's empty zones land on it.
 // At night the same plate is stood upright, a tree in the gap between the columns.
 
+import { isNight } from './daylight';
 import { SOMA } from './ink';
 import type { PlateMeta, PlateWarp } from './plate.worker';
 
@@ -29,7 +30,7 @@ const dotsBeside = (essays: HTMLElement[], origin: DOMRect) =>
 	});
 
 /** Phones: a plain crop of the plate, fitted to its canvas. */
-export function fitFigure({ W, H }: PlateMeta, canvas: HTMLElement): Fit {
+function fitFigure({ W, H }: PlateMeta, canvas: HTMLElement): Fit {
 	const w = canvas.clientWidth,
 		h = canvas.clientHeight;
 	const cw = (PHONE_CROP.x1 - PHONE_CROP.x0) * W,
@@ -60,7 +61,7 @@ export function fitStrip(
 }
 
 /** Wide screens: the whole plate behind the page, bent onto it. */
-export function fitPage(
+function fitPage(
 	{ W, H, plateDots }: PlateMeta,
 	home: HTMLElement,
 	essays: HTMLElement[]
@@ -128,6 +129,7 @@ const TREE = [
 	[60, 800, 0.2, -2.4],
 	[180, 970, 0.7, -2.1]
 ];
+const TWIG = 3; // the place in TREE a seed comes off
 const TURN = (-68 * Math.PI) / 180; // the cell body leans over by this much to stand
 
 /** The plate stood upright on `soma`, its crown between `left` and `right`, px from the origin. */
@@ -145,6 +147,14 @@ function treeWarp(soma: Pt, dots: Pt[], left: number, right: number, h: number, 
 	};
 }
 
+/** Where a drawing has its soma, px on it: a seed goes in there, and by day comes out again. */
+export const somaOf = ({ k, warp }: Fit) =>
+	('dst' in warp ? warp.dst[0] : [(SOMA[0] - warp.x0) * k, (SOMA[1] - warp.y0) * k]) as Pt;
+
+/** The twig of a tree's crown a seed comes off. */
+export const twigOf = (tree: Fit) =>
+	'dst' in tree.warp ? (tree.warp.dst.at(TWIG - TREE.length) as Pt) : somaOf(tree);
+
 /** The middle of the place the seed falls to (+page.svelte), where the tree has its soma. */
 function seedAt(home: HTMLElement, origin: DOMRect): Pt {
 	const r = home.querySelector('[data-seed]')!.getBoundingClientRect();
@@ -152,7 +162,7 @@ function seedAt(home: HTMLElement, origin: DOMRect): Pt {
 }
 
 /** Night, wide screens: the tree grows between the columns. */
-export function fitTree(meta: PlateMeta, home: HTMLElement, essays: HTMLElement[]): Fit {
+function fitTree(meta: PlateMeta, home: HTMLElement, essays: HTMLElement[]): Fit {
 	const box = home.getBoundingClientRect();
 	const intro = home.querySelector('[data-intro]')!.getBoundingClientRect();
 	const dots = dotsBeside(essays, box);
@@ -163,7 +173,7 @@ export function fitTree(meta: PlateMeta, home: HTMLElement, essays: HTMLElement[
 }
 
 /** Night, phones: the tree stands in the masthead beside the name. */
-export function fitSapling(meta: PlateMeta, home: HTMLElement, canvas: HTMLElement): Fit {
+function fitSapling(meta: PlateMeta, home: HTMLElement, canvas: HTMLElement): Fit {
 	const w = canvas.clientWidth,
 		h = canvas.clientHeight;
 	const dots = SAPLING.map(([x, y]): Pt => [x * w, y * h]);
@@ -179,6 +189,19 @@ const SAPLING = [
 	[0.96, 0.49],
 	[0.95, 0.64]
 ];
+
+/** The drawing for this light and this screen. */
+export function fitDrawing(
+	meta: PlateMeta,
+	home: HTMLElement,
+	figure: HTMLElement,
+	essays: HTMLElement[],
+	phone: boolean
+): Fit {
+	const night = isNight();
+	if (phone) return night ? fitSapling(meta, home, figure) : fitFigure(meta, figure);
+	return (night ? fitTree : fitPage)(meta, home, essays);
+}
 
 /** Every line of `[data-text]` in `home` that reaches into `canvas`, [x, y, w, h] on it. */
 export function textBoxes(home: HTMLElement, canvas: HTMLElement) {

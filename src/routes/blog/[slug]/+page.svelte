@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate } from '$app/navigation';
 	import BlogPost from '$lib/blog/components/BlogPost.svelte';
 	import SEO from '$lib/blog/components/SEO.svelte';
 	import { BLOG_META } from '$lib/blog/meta';
@@ -7,9 +7,10 @@
 	import type { PageData } from './$types';
 	let { data }: { data: PageData } = $props();
 	let slug = $derived(data.slug);
-	// Back leads to where the reader came from: the homepage, if that is where they were.
-	let fromHome = false;
-	afterNavigate(({ from }) => (fromHome = from?.url.pathname === '/'));
+	let previous = $state<string>();
+	afterNavigate(({ from, type }) => {
+		previous = type === 'link' ? from?.url.pathname : undefined;
+	});
 	let selectedBlogPost = $derived(getBlogPostBySlug(publishedBlogPosts, slug));
 </script>
 
@@ -28,14 +29,17 @@
 			publishedTime={selectedBlogPost.date}
 			twitterCard="summary_large_image"
 		/>
-		<BlogPost
-			content={selectedBlogPost.content}
-			teaser={selectedBlogPost.teaser}
-			hiss={selectedBlogPost.hiss}
-			publishDate={selectedBlogPost.date}
-			title={selectedBlogPost.title}
-			image={selectedBlogPost.image ?? `/blog/${slug}.webp`}
-			onClose={() => (fromHome ? history.back() : goto('/blog'))}
-		/>
+		{#key slug}
+			<BlogPost
+				content={selectedBlogPost.content}
+				teaser={selectedBlogPost.teaser}
+				hiss={selectedBlogPost.hiss}
+				publishDate={selectedBlogPost.date}
+				title={selectedBlogPost.title}
+				image={selectedBlogPost.image ?? `/blog/${slug}.webp`}
+				backHref={previous ?? '/blog'}
+				restoreScroll={!!previous}
+			/>
+		{/key}
 	</div>
 {/if}

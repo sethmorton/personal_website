@@ -11,6 +11,7 @@ assert(!html.includes('(Draft)'), 'Published article still marked draft');
 assert(html.includes('critical computational advantage'), 'Revised caching explanation missing');
 assert(html.includes('Co-construction.'), 'Revised section heading missing');
 assert(html.includes('The models of tomorrow'), 'Revised conclusion missing');
+assert(html.includes('class="katex"') && !html.includes('MATH_PLACEHOLDER_'), 'Missing formulas');
 assert(
 	(await (await fetch(base + '/sitemap.xml')).text()).includes(article),
 	'Missing sitemap entry'
@@ -29,13 +30,23 @@ page.on('pageerror', (error) => errors.push(error.message));
 try {
 	for (const width of [320, 390, 768, 1440]) {
 		await page.setViewport({ width, height: width === 1440 ? 900 : 844, deviceScaleFactor: 1 });
-		for (const path of ['/', '/blog', '/about', '/built', '/blog/drafts', article]) {
-			await page.goto(base + path, { waitUntil: 'networkidle0' });
+		for (const path of ['/', '/blog', '/philosophy', '/insights', '/about', '/built', '/blog/drafts', article]) {
+			await page.goto(base + path, { waitUntil: 'domcontentloaded' });
+			await page.evaluate(() => document.fonts.ready.then(() => {}));
 			const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 			assert(overflow <= 1, `Horizontal overflow at ${width}px: ${path} (${overflow}px)`);
 			if (path === '/blog') assert(await page.$(`a[href="${article}"]`), 'Missing published entry');
 			if (path === '/blog/drafts')
 				assert(!(await page.$(`a[href*="the_shape_of_inference"]`)), 'Still in drafts');
+		}
+		await page.waitForSelector('.blog-prose h2[id]');
+		if (width <= 760) {
+			assert.equal(await page.$('.blog-toc'), null, 'Mobile article has a margin spine');
+			assert.equal(await page.$eval('h1', (el) => getComputedStyle(el).opacity), '1');
+			await page.$eval('.hero-figure img', (image) => image.decode());
+			assert(await page.$eval('.hero-figure img', (image) => image.naturalWidth <= 640));
+		} else {
+			await page.waitForSelector('.blog-toc .trunk');
 		}
 		console.log(`PASS: pages fit ${width}px`);
 	}
@@ -114,8 +125,9 @@ try {
 		assert(await f.$eval('video', (video) => !video.error && video.videoWidth >= 720));
 	}
 	await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
-	await page.reload({ waitUntil: 'networkidle0' });
+	await page.reload({ waitUntil: 'domcontentloaded' });
 	await page.$eval('figure.anim', (node) => node.scrollIntoView({ block: 'center' }));
+	await page.waitForSelector('figure.anim video[poster]');
 	assert(await page.$eval('figure.anim video', (video) => video.paused && !!video.poster));
 	assert.equal(
 		await page.$eval('.motion-control', (node) => node.textContent.trim()),

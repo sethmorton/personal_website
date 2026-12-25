@@ -8,7 +8,7 @@
 	description="Seth Morton's notes on social approval, building an identity through repeated action, dopamine, marking the passage of time, and strong opinions loosely held."
 />
 
-<main class="site-page manuscript reveal">
+<main class="site-page manuscript">
 	<nav class="page-nav" aria-label="Back"><a class="text-link" href="/">← Home</a></nav>
 	<header class="page-header">
 		<h1 class="page-title">Insights I've collected</h1>

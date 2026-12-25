@@ -1,24 +1,25 @@
-import balanceContent from '$lib/blog/content/balance.txt?raw';
-import gratitudeContent from '$lib/blog/content/gratitude.txt?raw';
-import serendipityContent from '$lib/blog/content/serendipity.txt?raw';
-import futureAiContent from '$lib/blog/content/future_ai.txt?raw';
-import onGrowthContent from '$lib/blog/content/on_growth_low_hanging_fruit_immortality.txt?raw';
-import theBlackBoxOfBiologyContent from '$lib/blog/content/the_black_box_of_biology.txt?raw';
-import whenForgettingIsNoLongerTheDefaultContent from '$lib/blog/content/when_forgetting_is_no_longer_the_default.txt?raw';
-import biotechHasADistributionProblemContent from '$lib/blog/content/biotech_has_a_distribution_problem.txt?raw';
-import memoryIsntLearningContent from '$lib/blog/content/memory_isnt_learning.txt?raw';
-import whatYouAttendToCannotBeStaticContent from '$lib/blog/content/what_you_attend_to_cannot_be_static.txt?raw';
-import theGeometryOfSurpriseContent from '$lib/blog/content/the_geometry_of_surprise.txt?raw';
-import pathsNotPointsContent from '$lib/blog/content/paths_not_points.txt?raw';
+import type { Article } from './render';
+import balanceContent from '$lib/blog/content/balance.txt?article';
+import gratitudeContent from '$lib/blog/content/gratitude.txt?article';
+import serendipityContent from '$lib/blog/content/serendipity.txt?article';
+import futureAiContent from '$lib/blog/content/future_ai.txt?article';
+import onGrowthContent from '$lib/blog/content/on_growth_low_hanging_fruit_immortality.txt?article';
+import theBlackBoxOfBiologyContent from '$lib/blog/content/the_black_box_of_biology.txt?article';
+import whenForgettingIsNoLongerTheDefaultContent from '$lib/blog/content/when_forgetting_is_no_longer_the_default.txt?article';
+import biotechHasADistributionProblemContent from '$lib/blog/content/biotech_has_a_distribution_problem.txt?article';
+import memoryIsntLearningContent from '$lib/blog/content/memory_isnt_learning.txt?article';
+import whatYouAttendToCannotBeStaticContent from '$lib/blog/content/what_you_attend_to_cannot_be_static.txt?article';
+import theGeometryOfSurpriseContent from '$lib/blog/content/the_geometry_of_surprise.txt?article';
+import pathsNotPointsContent from '$lib/blog/content/paths_not_points.txt?article';
 import inferenceFilm from '$lib/blog/media/the-shape-of-inference.mp4?url';
-import theShapeOfInferenceContent from '$lib/blog/content/the_shape_of_inference.txt?raw';
-import alignedAccelerationContent from '$lib/blog/content/aligned_acceleration.txt?raw';
+import theShapeOfInferenceContent from '$lib/blog/content/the_shape_of_inference.txt?article';
+import alignedAccelerationContent from '$lib/blog/content/aligned_acceleration.txt?article';
 
 export type BlogPostEntry = {
 	title: string;
 	slug: string;
 	date: string;
-	content: string;
+	content: Article;
 	/** Hero illustration. Defaults to `/blog/<slug>.webp` when omitted. */
 	image?: string;
 	/** Optional short film, loaded only when opened. */
