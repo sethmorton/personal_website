@@ -103,6 +103,9 @@ export const STILL: Moment = {
 	full: 1
 };
 
+/** Whether point (or, after the points, dot) `i` shows: the tree is without the axon. */
+const drawn = ({ axon }: PlateMeta, i: number) => !axon[i] || !isNight();
+
 export class Surface {
 	readonly canvas = document.createElement('canvas');
 	readonly sheet: Sheet = {
@@ -182,8 +185,10 @@ export class Surface {
 		const { w, h, k } = fit;
 		Object.assign(this.sheet, { w, h, k, ...inksNow(meta.pal), dpr: devicePixelRatio || 1 });
 		this.stale = true;
-		const ink = inkBatch(points.at.length, points.beads.length);
-		this.renderer?.ink('plate', points.fill(ink, points.at, points.beads, this.laid));
+		const at = points.at.filter((i) => drawn(meta, i)),
+			beads = points.beads.filter((j) => drawn(meta, meta.w.length + j));
+		const ink = inkBatch(at.length, beads.length);
+		this.renderer?.ink('plate', points.fill(ink, at, beads, this.laid));
 		this.renderer?.halo(boxes);
 		return true;
 	}
@@ -211,10 +216,10 @@ export class Surface {
 		strokePieces(
 			g,
 			colors,
-			pieces(f, k, boost, () => true),
+			pieces(f, k, boost, (i) => drawn(f, i)),
 			this.laid!.xy
 		);
-		const shown = dotPieces(f, (j) => dots || f.term[j] < 0);
+		const shown = dotPieces(f, (j) => (dots || f.term[j] < 0) && drawn(f, f.w.length + j));
 		fillDots(g, colors, shown, f.dots, this.laid!.dotXY, k);
 		clearPaper(g, w, h, this.boxes, feather);
 	}

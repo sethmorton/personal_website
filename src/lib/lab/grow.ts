@@ -64,8 +64,7 @@ function treeBirths(fibres: Fibres, xy: Float32Array[], foot: number[], since: n
 	const at = fibres.reach.map((r, i) => {
 		if (r < BODY) return quick * (r / BODY) * SWOLLEN;
 		const [from, j] = i < points ? [pts, i] : [dots, i - points];
-		// Degrees clockwise from straight up. The lowest limb comes down below the soma too, but
-		// stays further to the right than any root (TREE in fit.ts).
+		// Degrees clockwise from straight up. The roots all go down (TREE in fit.ts).
 		const turn =
 			(Math.atan2(from[2 * j] - foot[0], foot[1] - from[2 * j + 1]) * 180) / Math.PI;
 		const [start, end] = turn > 137.5 || turn < -60 ? [SWOLLEN, ROOTED] : [SHOOT, GROWN_UP];

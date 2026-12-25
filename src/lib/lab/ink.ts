@@ -298,6 +298,30 @@ export function clearPaper(ctx: Ctx, w: number, h: number, halo: number[][], fea
 	ctx.globalCompositeOperation = 'source-over';
 }
 
+/**
+ * The cell's axon on the plate (px): it leaves the trunk's underside and loops back past the
+ * soma to the roots. Stood upright it would prop the tree up on stilts, so the tree has none.
+ */
+const AXON = [
+	[440, 900],
+	[440, 800],
+	[566, 673],
+	[590, 676],
+	[660, 706],
+	[688, 706],
+	[700, 722],
+	[710, 900]
+];
+/** Whether a place on the plate is on the axon. */
+export function onAxon(x: number, y: number) {
+	let inside = false;
+	AXON.forEach(([ax, ay], i) => {
+		const [bx, by] = AXON.at(i - 1)!;
+		if (ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay)) inside = !inside;
+	});
+	return inside;
+}
+
 /** Thin-plate spline (Bookstein 1989): exact at the anchors, minimal bending elsewhere. */
 export function tps(src: number[][], dst: number[][]): Warp {
 	const n = src.length,

@@ -5,6 +5,7 @@
 import {
 	decode,
 	flatten,
+	onAxon,
 	rigidTps,
 	swayWeights,
 	type Flat,
@@ -36,6 +37,8 @@ export type PlateMeta = Flat & {
 	sway: Float32Array;
 	dotSway: Float32Array;
 	fibres: Fibres;
+	/** 1 for each point, then each dot, that is on the axon. */
+	axon: Uint8Array;
 };
 /** The trace could not be fetched or read. */
 export type PlateFailed = { type: 'failed' };
@@ -69,7 +72,10 @@ addEventListener('message', async (e: MessageEvent<PlateRequest>) => {
 			...flat,
 			sway: sway.pts,
 			dotSway: sway.dots,
-			fibres: connect(flat, at)
+			fibres: connect(flat, at),
+			axon: Uint8Array.from({ length: at.length / 2 }, (_, i) =>
+				Number(onAxon(at[2 * i], at[2 * i + 1]))
+			)
 		};
 		postMessage(meta);
 		return;
