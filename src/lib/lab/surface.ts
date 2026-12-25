@@ -103,8 +103,8 @@ export const STILL: Moment = {
 	full: 1
 };
 
-/** Whether point (or, after the points, dot) `i` shows: the tree is without the axon. */
-const drawn = ({ axon }: PlateMeta, i: number) => !axon[i] || !isNight();
+/** Whether point (or, after the points, dot) `i` shows: the tree is pruned. */
+export const drawn = ({ pruned }: PlateMeta, i: number) => !pruned[i] || !isNight();
 
 export class Surface {
 	readonly canvas = document.createElement('canvas');

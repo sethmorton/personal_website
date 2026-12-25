@@ -1,7 +1,6 @@
 // What changes on the homepage ink over time (used by inkNeurons.ts): how well worn each
 // essay's path is, and the spines it sprouts when read.
 
-import type { Flat } from './ink';
 import { APART, type Ink } from './inkGl';
 import type { PlateMeta } from './plate.worker';
 
@@ -42,10 +41,10 @@ const OLD = -1e4; // a spine has its own growth, not the tips' (`Births`)
 
 /**
  * Where each essay's branch sprouts its spines, in the order they appear: seeded per essay
- * along its own outer fibres (clear of the soma's stipple and its essay dot), so they are
+ * along its own outer fibres (clear of the soma's stipple, its essay dot and what the tree leaves out), so they are
  * the same on every visit. `termD[i]` is essay i's dot distance from the soma.
  */
-export function spineSites(f: Flat, termD: number[]): Spine[][] {
+export function spineSites(f: PlateMeta, termD: number[]): Spine[][] {
 	return termD.map((D, essay) => {
 		let seed = (essay + 1) * 0x9e3779b1;
 		// mulberry32
@@ -58,7 +57,8 @@ export function spineSites(f: Flat, termD: number[]): Spine[][] {
 		const segs: number[] = [];
 		for (let s = 0; s + 1 < f.start.length; s++)
 			for (let i = f.start[s]; i < f.start[s + 1] - 1; i++)
-				if (f.b[i] === essay && f.d[i] > 220 && f.d[i] < D - 60) segs.push(i);
+				if (f.b[i] === essay && f.d[i] > 220 && f.d[i] < D - 60 && !f.pruned[i] && !f.pruned[i + 1])
+					segs.push(i);
 		const n = Math.min(CAP, segs.length);
 		for (let k = 0; k < n; k++) {
 			const j = k + Math.floor(rand() * (segs.length - k));

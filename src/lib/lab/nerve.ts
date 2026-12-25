@@ -7,7 +7,7 @@
 import { tick } from 'svelte';
 import { selectedWriting } from '$lib/data/writing';
 import { APART, inkBatch, type Current, type Ink, type Laid, type Sheet } from './inkGl';
-import { rgb, STILL, theSurface, type Plate } from './surface';
+import { drawn, rgb, STILL, theSurface, type Plate } from './surface';
 
 /** One essay's branch as the homepage draws it. */
 export type Branch = {
@@ -171,8 +171,12 @@ function carrier({ plate, essay, laid, sheet, current }: Branch, home: number[][
 		{ foot } = meta.fibres,
 		surface = theSurface('nerve');
 	// Palest first: the darker shows where fibres cross.
-	const all = points.at.filter((i) => meta.b[i] === essay).sort((p, q) => meta.a[p] - meta.a[q]),
-		beads = points.beads.filter((j) => meta.dots[j * 7 + 6] === essay);
+	const all = points.at
+			.filter((i) => meta.b[i] === essay && drawn(meta, i))
+			.sort((p, q) => meta.a[p] - meta.a[q]),
+		beads = points.beads.filter(
+			(j) => meta.dots[j * 7 + 6] === essay && drawn(meta, meta.w.length + j)
+		);
 	// Where a twig from one side meets one from another they part, or they would stretch.
 	const own = all.filter((i) => {
 		const [p, q] = points.near(i);
