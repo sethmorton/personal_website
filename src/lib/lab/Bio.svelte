@@ -4,8 +4,10 @@
 	<a href="/blog/on_growth_and_the_low_hanging_fruit_of_immortality">be around for the trip</a>.
 </p>
 <p>
-	I started my first company at 12, dropped out of Tufts to <a href="/built">build biotech tools</a>
-	in SF, and did ML research at <a href="https://extropic.ai/">Extropic</a>. I’m now an advisor there.
+	I started my first company at 12. I studied philosophy at Tufts, then dropped out to
+	<a href="/built">build in SF’s biotech scene</a>. Trying to build better models of biology led me
+	to <a href="https://extropic.ai/">Extropic</a>, where I did ML research and later became a
+	Founders’ Associate. I’m now an advisor there.
 </p>
 <p>
 	I’m working on neurotech and a <em>Unified Theory of Discovery</em>. One question I keep coming
