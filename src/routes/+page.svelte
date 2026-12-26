@@ -144,7 +144,7 @@
 	.home {
 		position: relative;
 		height: 100svh;
- 		min-height: 580px;
+		min-height: 720px;
 		overflow: hidden;
 		color: var(--ink);
 	}
@@ -247,16 +247,11 @@
 		font-variation-settings:
 			'wght' 400,
 			'opsz' 16;
-		transition:
-			text-decoration-color 180ms ease-out,
-			font-variation-settings 180ms ease-out;
+		transition: text-decoration-color 180ms ease-out;
 	}
  	.bio :global(a:is(:hover, :focus-visible, :active)),
  	a:is(:hover, :focus-visible, :active) .pen-link {
 		text-decoration-color: var(--blue);
-		font-variation-settings:
-			'wght' 450,
-			'opsz' 18;
 	}
  	nav,
  	footer {
@@ -275,12 +270,6 @@
 		text-decoration-color: transparent;
 		font-variation-settings:
 			'wght' 500,
-			'opsz' 24;
-	}
-	nav a:is(:hover, :focus-visible, :active) .pen-link {
-		text-decoration-color: var(--blue);
-		font-variation-settings:
-			'wght' 550,
 			'opsz' 24;
 	}
 	footer {
@@ -363,7 +352,7 @@
 		display: block;
 		font: 400 var(--title) / 1.25 var(--font-body);
 		font-variation-settings:
-			'wght' calc(400 + var(--lit, 0) * 55),
+			'wght' 400,
 			'opsz' 36;
 		letter-spacing: -0.035em;
 		color: color-mix(in srgb, var(--ink) calc(var(--lit, 0) * 100%), var(--blue));
@@ -417,6 +406,21 @@
 			margin-bottom: 20px;
 		}
 	}
+	@media (min-width: 761px) and (max-width: 980px) {
+		.home {
+			min-height: 800px;
+		}
+	}
+	@media (min-width: 761px) and (max-width: 1240px),
+		(min-width: 761px) and (max-height: 780px) {
+		.bio {
+			font-size: 14px;
+			line-height: 1.45;
+		}
+		.bio :global(p + p) {
+			margin-top: 0.7em;
+		}
+	}
  	@media (min-width: 761px) and (max-width: 980px),
  		(min-width: 761px) and (max-height: 690px) {
  		.intro,
@@ -433,13 +437,6 @@
  		}
  		h1 {
  			font-size: clamp(36px, 4.7cqw, 48px);
- 		}
- 		.bio {
- 			font-size: 14px;
- 			line-height: 1.45;
- 		}
- 		.bio :global(p + p) {
- 			margin-top: 0.7em;
  		}
  		li {
  			--title: 17px;
