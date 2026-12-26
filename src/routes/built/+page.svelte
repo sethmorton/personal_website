@@ -14,7 +14,16 @@
 	<nav class="page-nav" aria-label="Back"><a class="text-link" href="/">← Home</a></nav>
 	<header class="page-header">
 		<h1 class="page-title">Things I've built</h1>
-		<p class="page-description">A snapshot of some products and tools I've worked on recently.</p>
+		<p class="page-description">
+			I started my first company at 12, finished CS at Northeastern in my first year, then left to
+			study philosophy at Tufts. I dropped out to build tools for biologists in SF.
+		</p>
+		<p class="page-description">
+			Trying to build better models of biology got me obsessed with making both the algorithms and
+			the hardware more efficient. That led me to <a class="text-link" href="https://extropic.ai/">Extropic</a>,
+			which designs thermodynamic chips. I did ML research there, then became a Founders’ Associate.
+			I’m now an advisor.
+		</p>
 	</header>
 	<section aria-labelledby="work-heading">
 		<h2 class="section-label" id="work-heading">Selected work</h2>
