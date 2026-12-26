@@ -24,7 +24,7 @@ export const GET: RequestHandler = async () => {
  		`- [Philosophy & mission](${new URL('/philosophy', SITE_URL)})`,
  		`- [Insights](${new URL('/insights', SITE_URL)})`,
 		`- [About](${new URL('/about', SITE_URL)})`,
-		`- [Built](${new URL('/built', SITE_URL)})`,
+		`- [Things I’ve done](${new URL('/built', SITE_URL)})`,
 		`- [RSS](${new URL('/rss.xml', SITE_URL)})`,
 		''
 	];
