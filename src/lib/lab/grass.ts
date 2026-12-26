@@ -99,6 +99,51 @@ export function mountGrass(
 	const pointer = { x: -1e4, y: -1e4, push: 0 };
 	const pops: { x: number; y: number; n: number; at: number }[] = [];
 
+	const meadow = document.createElement('canvas');
+	const pixels = meadow.getContext('2d')!;
+	let field: ImageData;
+	let clearance: number[] = [];
+	const drawMeadow = (time: number, age: number) => {
+		if (age <= 0 || !w) return;
+		const t = motion.matches ? 0 : time * 0.78;
+		const dark = isNight();
+		const rand = seeded(625);
+		const { data, width, height } = field;
+		for (let i = 0; i < width; i++) {
+			const x = i * 3;
+			const wave = 37 + 15 * Math.cos(x / 98 - t) + 9 * Math.sin(x / 39 + t)
+				+ 6 * Math.sin(x / 18 - 2 * t) - 28 * Math.exp(-(((x - pointer.x) / 65) ** 2));
+			for (let j = 0; j < height; j++) {
+				const z = j * 3;
+				const offset = 4 * ((height - j - 1) * width + i);
+				const depth = wave + rand() * 58 - 29 - z;
+				data[offset] = dark ? 39 : 53;
+				data[offset + 1] = 126;
+				data[offset + 2] = dark ? 148 : 160;
+				data[offset + 3] = Math.min(155, depth * 7) * (0.5 + rand() / 2)
+					* smooth(0, 15, clearance[i] - z);
+			}
+		}
+		pixels.putImageData(field, 0, 0);
+		g.save();
+		g.globalAlpha = smooth(0, 1, age);
+		g.imageSmoothingEnabled = false;
+		g.drawImage(meadow, 0, h - height * 3, width * 3, height * 3);
+		if (dark) {
+			g.fillStyle = '#ffed96';
+			g.shadowColor = '#ffbb43';
+			g.shadowBlur = 9;
+			for (let i = 0; i < width; i += 16) {
+				const phase = rand() * 6.28;
+				const x = i * 3 + 22 + 17 * Math.sin(t + phase);
+				const y = h - Math.min(clearance[i], 35 + rand() * 58 + 12 * Math.cos(t * 2 + phase));
+				g.globalAlpha = smooth(0, 1, age) * (0.5 + 0.5 * Math.sin(t * 2 + phase)) ** 2;
+				g.fillRect(x, y, 3, 3);
+			}
+		}
+		g.restore();
+	};
+
 	const layout = () => {
 		const dpr = Math.min(2, devicePixelRatio || 1);
 		w = canvas.clientWidth;
@@ -119,6 +164,10 @@ export function mountGrass(
 				REACH
 			);
 		blades = sow(w, room);
+		meadow.width = Math.max(1, Math.ceil(w / 3));
+		meadow.height = Math.ceil(REACH / 3);
+		field = pixels.createImageData(meadow.width, meadow.height);
+		clearance = Array.from({ length: meadow.width }, (_, i) => room(i * 3));
 		onCount(tally(), blades.length);
 		draw(performance.now());
 	};
@@ -137,6 +186,7 @@ export function mountGrass(
 		const t = now / 1000;
 		const age = (now - start) / growMs;
 		g.clearRect(0, 0, w, h);
+		drawMeadow(t, age);
 		const beds: { path: Path2D; rib: Path2D }[] = Array.from({ length: TONES + 2 }, () => ({
 			path: new Path2D(),
 			rib: new Path2D()
