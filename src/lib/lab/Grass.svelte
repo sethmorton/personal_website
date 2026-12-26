@@ -2,7 +2,8 @@
 	// Grass along the foot of the homepage, and what counting it asks (grass.ts draws it).
 	import { onMount } from 'svelte';
 	import { isNight } from './daylight';
-	import { mountGrass } from './grass';
+	import { mountGrass, type Meadow } from './grass';
+	import MeadowSky from './MeadowSky.svelte';
 
 	const STORE = 'grass-blades';
 	const AFTER = 1500; // ms the grass waits while the cell grows in; a seed needs it at once
@@ -12,6 +13,8 @@
 	let grass: ReturnType<typeof mountGrass> | undefined;
 	let counted = $state(0);
 	let total = $state(0);
+	let ending = $state.raw<Meadow>();
+	let replay = $state<HTMLButtonElement>();
 	let near = $state(false);
 	let leaving = 0;
 
@@ -33,7 +36,8 @@
 				counted = n;
 				total = of;
 			},
-			show
+			show,
+			(meadow) => (ending = meadow)
 		);
 		return () => {
 			clearTimeout(leaving);
@@ -53,7 +57,8 @@
 	>
 		<p>
 			{#if counted === total}
-				That’s all {total} blades. <a href="/philosophy#good-life">Was it a good life?</a>
+				That’s all {total} blades.
+				<button type="button" bind:this={replay} onclick={() => grass?.finish()}>See the stars</button>
 			{:else if counted}
 				{counted} of {total} blades counted.
 				<a href="/philosophy#good-life">Is this a good life?</a>
@@ -62,9 +67,18 @@
 			{/if}
 		</p>
 		{#if counted < total}
-			<button type="button" onclick={() => grass?.next()}>Count a blade</button>
+			<button class="next" type="button" onclick={() => grass?.next()}>Count a blade</button>
 		{/if}
 	</div>
+{/if}
+{#if ending}
+	<MeadowSky
+		meadow={ending}
+		dismiss={() => {
+			ending = undefined;
+			replay?.focus({ preventScroll: true });
+		}}
+	/>
 {/if}
 
 <style>
@@ -105,13 +119,14 @@
 		transform: translate(-50%, 0);
 		pointer-events: auto;
 	}
-	a {
+	a, button:not(.next) {
+		color: var(--blue);
 		text-decoration: underline;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.22em;
 	}
 	/* Pointers count in the grass itself; this is for the keyboard. */
-	button {
+	.next {
 		position: absolute;
 		left: 50%;
 		top: 100%;
@@ -119,10 +134,10 @@
 		white-space: nowrap;
 		color: var(--blue);
 	}
-	button:not(:focus-visible) {
+	.next:not(:focus-visible) {
 		clip-path: inset(50%);
 	}
-	button:focus-visible {
+	.next:focus-visible {
 		padding: 0 0.4em;
 		background: var(--paper);
 	}

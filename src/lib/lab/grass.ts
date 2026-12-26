@@ -15,6 +15,8 @@ type Blade = {
 	phase: number;
 };
 
+export type Meadow = { blades: readonly Blade[]; width: number };
+
 const TONES = 4;
 const FRAME_MS = 45;
 const REACH = 100; // tallest blade, px
@@ -66,7 +68,8 @@ export function mountGrass(
 	counted: Set<number>,
 	growIn: number | null,
 	onCount: (n: number, of: number) => void,
-	onNear: (near: boolean) => void
+	onNear: (near: boolean) => void,
+	onFinish: (meadow: Meadow) => void
 ) {
 	const g = canvas.getContext('2d')!;
 	const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -284,6 +287,7 @@ export function mountGrass(
 		pointer.x = -1e4;
 		if (near) onNear((near = false));
 	};
+	const finish = () => onFinish({ blades, width: w });
 	const count = (i: number) => {
 		if (i < 0) return;
 		counted.add(i);
@@ -298,6 +302,7 @@ export function mountGrass(
 			at: performance.now()
 		});
 		onCount(n, blades.length);
+		if (n === blades.length) finish();
 		wake();
 	};
 	const press = (e: MouseEvent) => {
@@ -324,6 +329,7 @@ export function mountGrass(
 	ro.observe(page);
 
 	return {
+		finish,
 		/** Counts the next blade out from under the cell, for the keyboard. */
 		next() {
 			let best = -1;
