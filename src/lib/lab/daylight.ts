@@ -25,16 +25,15 @@ function paperTone(date: Date, tones: typeof TONES) {
 	return `rgb(${a.map((v, c) => Math.round(v + (b[c] - v) * u)).join(' ')})`;
 }
 
-/** What the visitor chose, or else whether it is dark out: 19:30 to 6:00. */
-function nightAt(date: Date) {
+/** What the visitor chose, defaulting to dark mode unless they picked day. */
+function nightAt() {
 	let chosen: string | null = null;
 	try {
 		chosen = localStorage.getItem('light');
 	} catch {
-		// storage is off: the clock decides
+		// storage is off: default to night
 	}
-	const h = date.getHours() + date.getMinutes() / 60;
-	return chosen ? chosen === 'night' : h >= 19.5 || h < 6;
+	return chosen !== 'day';
 }
 
 function light(night: boolean, paper: string) {
@@ -46,7 +45,7 @@ function light(night: boolean, paper: string) {
 
 /** Lights the page before first paint, so it opens as it will stay: an inline script's source. */
 export const lightScript = () =>
-	`(()=>{const d=new Date();(${light})((${nightAt})(d),(${paperTone})(d,${JSON.stringify(TONES)}))})()`;
+	`(()=>{const d=new Date();(${light})((${nightAt})(),(${paperTone})(d,${JSON.stringify(TONES)}))})()`;
 
 export const isNight = () => document.documentElement.hasAttribute('data-night');
 
@@ -92,9 +91,9 @@ export async function relight() {
 	try {
 		do {
 			const now = new Date();
-			goal = nightAt(now);
+			goal = nightAt();
 			await turnTo(goal, now);
-		} while (nightAt(new Date()) !== isNight());
+		} while (nightAt() !== isNight());
 	} finally {
 		goal = undefined;
 	}
@@ -113,7 +112,7 @@ async function turnTo(night: boolean, now: Date) {
 	if (home) {
 		await home.leave();
 		// Meanwhile it may have been taken back, or the homepage left.
-		if (nightAt(new Date()) !== night) return home.end();
+		if (nightAt() !== night) return home.end();
 		if (home !== passage) return change();
 	}
 	if (home && innerWidth > 760) {
