@@ -115,15 +115,35 @@
 
 		<p>
 			What's the point of life without something to solve?<br />
-			I don't want a world without problems — I want <em>better</em> ones.
+			I don't want a world without problems. I want <em>better</em> ones.
 		</p>
 
 		<p>
-			My aim is to clear away the baseline ones (disease, aging, survival) so the people around me —
-			and myself — get healthspan and thus more freedom over what they spend their lives solving.
-			In practice, that means pushing on frontier technology with a holistic goal of extending human
-			healthspan. If we could ever (and we can't) quantify a good life, time would be a massive
-			contributor.
+			My aim is to clear away the baseline ones (disease, aging, survival)<span class="sn">
+				<input
+					type="checkbox"
+					class="sn-toggle"
+					id="boethius"
+					aria-label="Sidenote on Boethius and The Consolation of Philosophy"
+					aria-controls="boethius-note"
+				/>
+				<label for="boethius" class="sn-dot">1</label>
+				<span class="sn-body" id="boethius-note">
+					I recently re-read
+					<a href="https://www.gutenberg.org/ebooks/14328"><em>The Consolation of Philosophy</em></a>,
+					written from a prison cell in Pavia around 524 AD, where "Lady Philosophy" visits
+					<a href="https://plato.stanford.edu/entries/boethius/">Boethius</a> and gives the
+					quintessential Stoic pitch: <em>sure, you're locked in a cell, but you still have your
+					reason!</em> There is an inkling of truth to that, and I can't help but reject most of
+					its premise. So much of our lives right now is spent managing the constraints of our
+					bodies. What if we didn't just console ourselves inside the prison -- what if we expanded
+					ourselves so we weren't trapped in it? I want <em>better</em> problems than biological
+					decay, like exploring and wielding more of the universe.
+				</span>
+			</span> so the people around me (and myself) get healthspan and more freedom over what they
+			spend their lives solving. In practice, that means pushing on frontier technology with a
+			holistic goal of extending human healthspan. If we could ever (and we can't) quantify a good
+			life, time would be a massive contributor.
 		</p>
 
 		<GoodLifeTime />
@@ -149,7 +169,7 @@
 			director has powerful tools at their disposal — the job is deciding
 			<a href="/blog/what_you_attend_to_cannot_be_static">what to attend to</a>.<span class="sn">
 				<input type="checkbox" class="sn-toggle" id="education" aria-label="Side tangent on education" aria-controls="education-note" />
-				<label for="education" class="sn-dot">1</label>
+				<label for="education" class="sn-dot">2</label>
 				<span class="sn-body" id="education-note">
 					<em>Side tangent:</em> Too little thought has gone into educating people for this, since
 					education has historically focused on individual implementation skills. In my
@@ -160,10 +180,59 @@
 		</p>
 
 		<p>
-			Companies will become an orchestration layer on top of many directors. To that end, I want
-			to build what I call "individual incubators" — environments that give curious, ambitious
-			people agency, optimism, and space to live a <em>good</em> life. Because of this, people
-			management science will be fundamentally uprooted in the coming decades.
+			Companies will become an orchestration layer on top of many directors. To that end, the company
+			I build will consist of what I call "individual incubators" -- environments that give curious,
+			ambitious people the right pressures that bring about agency, optimism, and space to live a
+			<em>good</em> life. I believe that people management science will be fundamentally uprooted
+			in the coming decades, and that we don't yet have enough good examples of what this looks
+			like.
+		</p>
+
+		<h2 id="interests">What I'm interested in</h2>
+
+		<p>
+			Moving humanity from survival to liberation to discovery starts with continually admitting our
+			ignorance. From there, it takes two things: the discovery itself, and the build-out -- the
+			orchestra of incentive structures that gets technology into everyone's hands and moves us up
+			the ladder.
+		</p>
+
+		<p>
+			With that in mind, I believe some of the highest-leverage work right now sits around
+			<strong>energy</strong>, <strong>compute</strong>, and
+			<strong>longevity-focused biotech &amp; neurotech</strong>:
+		</p>
+
+		<ul>
+			<li>
+				<strong>Energy.</strong> Abundant energy is the floor under everything else. I'm
+				particularly excited about deep geothermal and companies like
+				<a href="https://www.quaise.com/">Quaise Energy</a> trying to unlock power anywhere on
+				Earth, plugging into existing power plants without needing vast new grid infrastructure
+				(<a href="https://www.volts.wtf/p/super-deep-geothermal-drilling-with">Carlos Araque
+				explains this well on <em>Volts</em></a>).
+			</li>
+			<li>
+				<strong>Compute.</strong> Abundant energy supplies abundant compute, and I'm particularly
+				fascinated by compute itself. I subscribe to the
+				<a href="https://arxiv.org/abs/2009.06489">hardware lottery</a> thesis: algorithms and
+				hardware co-evolve. I believe the algorithms we use today are a local minimum, and that
+				scaling more efficient compute will let us rethink most of what we know in CS and AI.
+			</li>
+			<li>
+				<strong>Neurotech and longevity.</strong> I'm drawn to a wide range of approaches in
+				neurotech and aging research. Think about how short our working lives are. We have arrived
+				at a quiet consensus that biological decay and death are inevitable and must simply be
+				accepted. To me, that rings as a falsehood we need to challenge.
+			</li>
+		</ul>
+
+		<p>
+			All three intertwine into one of my higher-level goals: building intelligence systems capable
+			of <em>engulfing</em> complex biological systems. Not simulating chaos down to every last
+			particle, but understanding a system for what it is well enough to wield it. I believe that we
+			can build the machines necessary to get there, and that is what moves more people up the
+			ladder.
 		</p>
 	</article>
 	<footer class="page-footer"><a class="text-link" href="/insights">Insights I’ve collected →</a></footer>

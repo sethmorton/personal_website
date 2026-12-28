@@ -61,11 +61,24 @@
 	<section>
 		<h1>Things I’ve <em>done</em></h1>
 		<p>
-			I started my first company at 12,
+			Growing up, I was obsessed with solving climate change. In third grade, I sketched a flying
+			machine with algae onboard to eat all the CO2 -- clearly, this would fix the problem!
+			Probably from listening to too much
+			<a href="https://home.wondery.com/shows/how-i-built-this"><em>How I Built This</em></a>, I
+			came to this peculiar realization that I wanted to run my own business competitions. I
+			envisioned pairing researchers with business people and funding teams with both a novel idea
+			and a plan to turn it into better, <em>cheaper</em> technology at scale. When I was 10, I
+			told my mom about my resolution to make enough money, or get into a position, where I could
+			build and fund those incentive structures myself.
+		</p>
+		<p>
+			This led to me starting my first company at 12,
 			<a href="https://sethmorton.github.io/smphotography/">selling my photos online</a>. It
-			didn’t end up making me a lot of money, but it did inspire my love of CS. I went to
-			Northeastern, completed the advanced CS courses in my first year, left to study philosophy
-			at Tufts, then dropped out to build in San Francisco’s biotech scene.
+			didn’t end up making me a lot of money (...any money :)), but it did inspire my love of
+			front-end CS. I loved starting with a blank canvas and, with just language, filling it with
+			beautiful, valuable things. I went to Northeastern and managed to test into the advanced CS
+			courses in my first year. For a variety of reasons, I left to study philosophy at Tufts, then
+			dropped out to build in San Francisco’s biotech scene.
 		</p>
 		<p>
 			There, I realized that biotech was <a href="/blog/the_black_box_of_biology">a black box</a>,

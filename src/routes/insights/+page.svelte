@@ -37,10 +37,17 @@
 
 		<article id="identity-systems">
 			<p>
+				I have come to view life as a game composed of nested micro and macroscopic incentive
+				structures. At the macro level, competitive capitalism works when you set the right
+				selective pressures. At the micro level, the pressures around you run your day-to-day
+				behavior. Every organism is the product of the
+				<a href="https://evolved-creatures.obliscence.com/">selective pressures that shape it</a>.
+			</p>
+			<p>
 				Identity is the product of repeated action. If you want to become a certain kind of person,
-				repeat the action — this goes for both good and bad habits. I like the minimum viable action
-				framework, and with enough motivation you can brute-force almost anything, but motivation
-				is fickle.
+				repeat the action -- this goes for both good and bad habits. I like the minimum viable
+				action framework, and with enough motivation you can brute-force almost anything, but
+				motivation is fickle.
 			</p>
 			<p>
 				Focus whatever scraps of motivation you have on building systems around yourself: games you
