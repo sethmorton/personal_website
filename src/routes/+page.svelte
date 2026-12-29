@@ -146,6 +146,7 @@
 		height: 100svh;
 		min-height: 720px;
 		overflow: hidden;
+		touch-action: manipulation; /* quick taps in the grass count, not zoom */
 		color: var(--ink);
 	}
 	.ink {

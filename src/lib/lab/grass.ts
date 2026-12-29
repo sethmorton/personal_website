@@ -42,11 +42,15 @@ export function sow(w: number, room: (x: number) => number): Blade[] {
 			const fan = (i + rand()) / n - 0.5; // -0.5 .. 0.5 across the tuft
 			const full = 14 + (REACH - 14) * vigour * (1 - 1.1 * Math.abs(fan)) * (0.55 + 0.45 * rand());
 			const tall = Math.max(9, full * Math.min(1, room(root) / REACH));
+			const x = root + fan * n * 2.7;
+			// A blade rooted past either edge is mirrored back in, so every one can be seen and counted.
+			const inside = x < 3 ? 6 - x : x > w - 3 ? 2 * (w - 3) - x : x;
+			const side = inside === x ? 1 : -1;
 			blades.push({
-				x: root + fan * n * 2.7,
+				x: inside,
 				tall,
-				lean: tall * (fan * 1.15 + (rand() - 0.5) * 0.3),
-				bow: -tall * fan * 0.25,
+				lean: side * tall * (fan * 1.15 + (rand() - 0.5) * 0.3),
+				bow: -side * tall * fan * 0.25,
 				wide: 1 + 1.9 * rand() * (0.4 + tall / REACH),
 				tone: Math.floor(rand() ** 0.8 * TONES),
 				phase: rand() * 6.28
@@ -211,7 +215,9 @@ export function mountGrass(
 			rib.moveTo(b.x, h + 2);
 			rib.quadraticCurveTo(mx, my, x, y);
 		});
-		beds.forEach(({ path, rib }, i) => {
+		// Counted ones first, so the last few left are not lost behind them.
+		[TONES + 1, ...beds.keys()].slice(0, -1).forEach((i) => {
+			const { path, rib } = beds[i];
 			g.fillStyle = g.strokeStyle = inks[i];
 			g.globalAlpha = i < TONES ? 0.5 : 0.75;
 			g.fill(path);
@@ -259,7 +265,10 @@ export function mountGrass(
 		blades.forEach((b, i) => {
 			if (counted.has(i)) return;
 			const s = Math.min(1, Math.max(0, (h - y) / b.tall));
-			const off = Math.abs(b.x + tipOf(b, t) * s * s - x) + Math.max(0, h - b.tall - y);
+			// One leaning off the page is met at its edge. Height counts for less: on phones the
+			// foot of the screen is hard to tap.
+			const bx = Math.min(w, Math.max(0, b.x + tipOf(b, t) * s * s));
+			const off = Math.abs(bx - x) + Math.max(0, h - b.tall - y) / 3;
 			if (off < gap) [best, gap] = [i, off];
 		});
 		return best;
