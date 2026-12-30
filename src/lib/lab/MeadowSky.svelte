@@ -18,7 +18,8 @@
 	}));
 
 	onMount(() => {
-		sky.showModal();
+		if (typeof sky.showModal === 'function') sky.showModal();
+		else sky.setAttribute('open', '');
 		sky.focus();
 		const g = planet.getContext('2d')!;
 		g.translate(360, 200);
@@ -68,7 +69,7 @@
 		<h2 id="life-question">Was it a <em>good</em> life?</h2>
 		<a href="/philosophy#good-life">Why I ask <span aria-hidden="true">→</span></a>
 	</div>
-	<button type="button" aria-label="Back to the grass" onclick={() => sky.close()}>
+	<button type="button" aria-label="Back to the grass" onclick={dismiss}>
 		<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
 			<path d="M4 4L20 20M20 4L4 20" stroke="currentColor" stroke-width="1.5" />
 		</svg>
@@ -79,7 +80,11 @@
 	:global(html:has(.meadow-sky[open])) { overflow: hidden; }
 	dialog {
 		--blue: #93c6dc;
+		position: fixed;
+		inset: 0;
+		z-index: 2;
 		width: 100%;
+		height: 100%;
 		height: 100dvh;
 		max-width: none;
 		max-height: none;
@@ -106,7 +111,7 @@
 		padding: 2rem 1rem 4rem;
 		background: radial-gradient(ellipse, #0c1a2c 42%, transparent 72%);
 	}
-	canvas { width: min(52vw, 32dvh, 19rem); margin: 0 auto 1.5rem; }
+	canvas { width: min(52vw, 32vh, 19rem); width: min(52vw, 32dvh, 19rem); margin: 0 auto 1.5rem; }
 	p { font-size: clamp(1rem, 1.6vw, 1.25rem); color: #f3e7c3; }
 	h2 {
 		margin: 0.55rem 0 1.5rem;

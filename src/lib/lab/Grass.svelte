@@ -25,14 +25,26 @@
 	};
 
 	onMount(() => {
-		const blades = new Set<number>(JSON.parse(localStorage.getItem(STORE) ?? '[]'));
+		let blades: Set<number>;
+		try {
+			blades = new Set(JSON.parse(localStorage.getItem(STORE) ?? '[]'));
+		} catch {
+			// Storage may be blocked or the saved count unreadable.
+			blades = new Set();
+		}
 		grass = mountGrass(
 			canvas.parentElement!,
 			canvas,
 			blades,
 			arriving ? (isNight() ? 0 : AFTER) : null,
 			(n, of) => {
-				if (n !== counted) localStorage.setItem(STORE, JSON.stringify([...blades]));
+				if (n !== counted) {
+					try {
+						localStorage.setItem(STORE, JSON.stringify([...blades]));
+					} catch {
+						// Keep counting in memory when storage is unavailable or full.
+					}
+				}
 				counted = n;
 				total = of;
 			},

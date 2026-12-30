@@ -265,10 +265,10 @@ export function mountGrass(
 		blades.forEach((b, i) => {
 			if (counted.has(i)) return;
 			const s = Math.min(1, Math.max(0, (h - y) / b.tall));
-			// One leaning off the page is met at its edge. Height counts for less: on phones the
-			// foot of the screen is hard to tap.
-			const bx = Math.min(w, Math.max(0, b.x + tipOf(b, t) * s * s));
-			const off = Math.abs(bx - x) + Math.max(0, h - b.tall - y) / 3;
+			// Extend edge targets inward without losing taps directly on the blade.
+			const bx = b.x + tipOf(b, t) * s * s;
+			const dx = Math.max(0, Math.min(bx, w - reach) - x, x - Math.max(bx, reach));
+			const off = dx + Math.max(0, h - b.tall - y) / 3;
 			if (off < gap) [best, gap] = [i, off];
 		});
 		return best;
