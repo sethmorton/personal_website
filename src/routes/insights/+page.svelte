@@ -45,13 +45,17 @@
 			</p>
 			<p>
 				Identity is the product of repeated action. If you want to become a certain kind of person,
-				repeat the action -- this goes for both good and bad habits. I like the minimum viable
-				action framework, and with enough motivation you can brute-force almost anything, but
-				motivation is fickle.
+				repeat the action – this goes for both good and bad habits. I like the
+				<a href="https://jamesclear.com/how-to-stop-procrastinating">2-minute rule</a> for getting
+				started.
 			</p>
 			<p>
-				Focus whatever scraps of motivation you have on building systems around yourself: games you
-				design that reward what you want and penalize what you don't, like an RL environment.
+				With enough motivation, you can brute-force any action. This is why the obsessively driven
+				rarely need productivity hacks. However, I find self-motivation quite fickle, somewhat like a
+				faulty light switch. Instead, I recommend focusing whatever scraps of self-motivation you
+				have on building systems around yourself that remove the need for it. I view this as games
+				you design with independent verifiers that reward good outcomes and penalize bad ones, kinda
+				like an RL environment.
 			</p>
 		</article>
 
