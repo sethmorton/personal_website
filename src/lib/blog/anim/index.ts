@@ -181,5 +181,17 @@ export const ANIMS: Record<string, Variant[]> = {
 			label: 'Workspace',
 			caption: 'Separate attempts return to a shared draft.'
 		}
+	],
+	newzealand: [
+		{
+			name: 'pendulum',
+			label: 'Pendulum',
+			caption: 'Each swing overshoots, and sets up the next one.'
+		},
+		{
+			name: 'voyage',
+			label: 'Voyage',
+			caption: 'Two waves of arrivals, and now a wave of departures.'
+		}
 	]
 };

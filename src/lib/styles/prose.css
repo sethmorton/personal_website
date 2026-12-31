@@ -98,6 +98,293 @@
 	mix-blend-mode: var(--art-blend);
 }
 
+/* A still picture with its caption, matching the animated figures. */
+.blog-prose .plate {
+	margin: 2.4rem 0 2.6rem;
+}
+
+.blog-prose .plate img {
+	height: auto;
+	margin: 0 auto;
+}
+
+.blog-prose .plate figcaption {
+	max-width: 34rem;
+	margin: 0.85rem auto 0;
+	text-align: center;
+	text-wrap: balance;
+	font-family: var(--font-ui);
+	font-size: 0.92rem;
+	line-height: 1.45;
+	color: var(--muted);
+}
+
+.blog-prose .plate img[src$='.svg'] {
+	border-radius: 0; /* its own rules run to the corners */
+}
+
+/* A page from a naturalist's book: the caption stands beside the engraving. */
+.blog-prose .plate img.portrait {
+	max-width: 17.5rem;
+}
+
+@media (min-width: 761px) {
+	.blog-prose .plate.beside {
+		display: grid;
+		grid-template-columns: 21rem 1fr;
+		align-items: end;
+		gap: 2.25rem;
+		margin-block: 4rem;
+	}
+
+	.blog-prose .plate.beside img {
+		max-width: none;
+	}
+
+	.blog-prose .plate.beside figcaption {
+		margin: 0 0 0.5rem;
+		padding-top: 0.9rem;
+		border-top: 1px solid var(--muted);
+		text-align: left;
+		text-wrap: pretty;
+	}
+}
+
+/* The large plates open out past the text on both sides. */
+@media screen and (min-width: 960px) {
+	.blog-prose .plate.wide {
+		--w: min(840px, 100vw - 4rem);
+		width: var(--w);
+		margin: 4.5rem calc(50% - var(--w) / 2);
+	}
+
+	.blog-prose .plate.wide figcaption {
+		margin-top: 1.1rem;
+	}
+}
+
+/* A year in the family's story, `[[pendulum: ...]]` in a post: where the country's politics
+   hang, and the way they came. */
+.blog-prose .pendulum {
+	--bob: var(--blue);
+	margin: 4rem 0 2.5rem;
+	text-align: center;
+}
+
+.blog-prose .pendulum.gold {
+	--bob: var(--gold);
+}
+
+.blog-prose .pendulum svg {
+	display: block;
+	width: 360px;
+	max-width: 100%;
+	margin: 0 auto;
+	overflow: visible;
+	fill: none;
+	stroke-linecap: round;
+}
+
+.blog-prose .pendulum text {
+	font: var(--text-meta) var(--font-ui);
+	fill: var(--muted);
+}
+
+.blog-prose .pendulum .path {
+	stroke: var(--muted);
+	stroke-dasharray: 1 5;
+	opacity: 0.8;
+}
+
+.blog-prose .pendulum .trail {
+	stroke: var(--bob);
+	stroke-width: 3;
+	stroke-dasharray: 1;
+	opacity: 0.28;
+}
+
+.blog-prose .pendulum.gold .trail {
+	opacity: 0.75; /* any fainter and it goes olive on the night's blue */
+}
+
+.blog-prose .pendulum .arm {
+	stroke: var(--bob);
+	stroke-width: 1.75;
+	transform: rotate(var(--to));
+}
+
+.blog-prose .pendulum :is(.arm circle, .pivot) {
+	fill: var(--bob);
+}
+
+.blog-prose .pendulum p {
+	display: grid;
+	gap: 0.15rem;
+	margin: 0.9rem 0 0;
+}
+
+.blog-prose .pendulum span {
+	font: 500 0.75rem / 1.4 var(--font-ui);
+	letter-spacing: 0.14em;
+	text-indent: 0.14em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+.blog-prose .pendulum b {
+	font: 400 2.1rem / 1.15 var(--font-display);
+	color: var(--ink);
+}
+
+/* It waits where it last hung, and swings once it is in view (BlogPost.svelte). */
+@media screen and (prefers-reduced-motion: no-preference) {
+	.blog-prose .pendulum.waiting .arm {
+		transform: rotate(var(--from));
+	}
+
+	.blog-prose .pendulum.waiting .trail {
+		stroke-dashoffset: 1;
+	}
+
+	/* A damped swing: past the mark by a fifth, then back, and back again. */
+	.blog-prose .pendulum.swinging .arm {
+		animation: swing 2.8s
+			linear(
+				0,
+				0.047,
+				0.167,
+				0.331,
+				0.513,
+				0.694,
+				0.856,
+				0.991,
+				1.093,
+				1.161,
+				1.198,
+				1.208,
+				1.197,
+				1.171,
+				1.136,
+				1.098,
+				1.061,
+				1.028,
+				1,
+				0.979,
+				0.966,
+				0.959,
+				0.957,
+				0.959,
+				0.965,
+				0.972,
+				0.98,
+				0.988,
+				0.995,
+				1,
+				1.005,
+				1.007,
+				1
+			);
+	}
+
+	.blog-prose .pendulum.swinging .trail {
+		animation: trail 0.95s ease-in-out;
+	}
+}
+
+@keyframes swing {
+	from {
+		transform: rotate(var(--from));
+	}
+}
+
+@keyframes trail {
+	from {
+		stroke-dashoffset: 1;
+	}
+}
+
+/* Wider screens get a bigger swing; its labels stay near caption size. */
+@media (min-width: 761px) {
+	.blog-prose .pendulum svg {
+		width: 514px;
+	}
+
+	.blog-prose .pendulum text {
+		font-size: 10.5px;
+	}
+}
+
+/* A question the essay turns on. */
+.blog-prose .turn {
+	margin: 2.75rem 0;
+	padding-left: 1.1rem;
+	border-left: 2px solid var(--blue);
+	font: italic 400 clamp(1.4rem, 2.6vw, 1.65rem) / 1.3 var(--font-display);
+	text-wrap: balance;
+}
+
+/* One number, held against the whole. */
+.blog-prose .stat {
+	--w: 84%;
+	margin: 3rem 0;
+	padding-top: 1.25rem;
+	background:
+		linear-gradient(var(--blue), var(--blue)) 0 0 / var(--w) 3px no-repeat,
+		linear-gradient(var(--rule), var(--rule)) 0 1px / 100% 1px no-repeat;
+	display: flex;
+	align-items: center;
+	gap: 1.1rem;
+}
+
+.blog-prose .stat b {
+	font: 400 2.6rem / 1.1 var(--font-display);
+}
+
+.blog-prose .stat span {
+	max-width: 17rem;
+	font: 0.92rem / 1.45 var(--font-ui);
+	color: var(--muted);
+	text-wrap: balance;
+}
+
+/* Pictures settle in as they are reached. Browsers without view timelines just show them. */
+@supports (animation-timeline: view()) {
+	@media screen and (prefers-reduced-motion: no-preference) {
+		.blog-prose .plate {
+			animation: settle linear both;
+			animation-timeline: view();
+			animation-range: entry 0% entry min(100%, 22rem);
+		}
+
+		.blog-prose .stat {
+			animation: fill var(--ease-out) both;
+			animation-timeline: view();
+			animation-range: entry 50% cover 45%;
+		}
+	}
+}
+
+@keyframes settle {
+	from {
+		opacity: 0;
+		transform: translateY(18px);
+	}
+}
+
+@keyframes fill {
+	from {
+		background-size:
+			0 3px,
+			100% 1px;
+	}
+}
+
+/* Paintings and photographs are never turned to negatives after dark, only dimmed. */
+:root[data-night] .blog-prose img.photo {
+	filter: brightness(0.88);
+	mix-blend-mode: normal;
+}
+
 /* Colours that are data stay as they are, on a pale plate for their dark labels. */
 :root[data-night] .blog-prose img.heatmap {
 	background: var(--ink);
@@ -209,6 +496,73 @@
 
 	.blog-prose :is(p, ul, ol, blockquote, pre) {
 		margin-bottom: 1.45rem;
+	}
+}
+
+@page {
+	margin: 20mm 22mm;
+}
+
+@media print {
+	:root {
+		--paper: #fff !important; /* over the hour's tone, set inline */
+	}
+
+	canvas.nerve,
+	.blog-toc {
+		display: none !important;
+	}
+
+	.blog-prose {
+		font-size: 11pt;
+		line-height: 1.5;
+		print-color-adjust: exact;
+	}
+
+	.blog-prose :is(p, li) {
+		orphans: 3;
+		widows: 3;
+	}
+
+	.blog-prose :is(h1, h2, h3, .pendulum) {
+		break-after: avoid;
+	}
+
+	.blog-prose h2 {
+		margin-top: 2.5rem;
+	}
+
+	.blog-prose :is(figure, .pendulum, .stat, pre, .katex-display) {
+		break-inside: avoid;
+	}
+
+	.blog-prose :is(img.photo, img.heatmap) {
+		background: none;
+		filter: none;
+	}
+
+	.blog-prose .plate img.portrait {
+		max-width: 16rem;
+	}
+
+	/* Nobody can open a note on paper: it is read in place. */
+	.blog-prose .sn-dot {
+		display: none;
+	}
+
+	.blog-prose .sn-body {
+		display: inline;
+		padding: 0;
+		border: 0;
+		background: none;
+	}
+
+	.blog-prose .sn-body::before {
+		content: '(';
+	}
+
+	.blog-prose .sn-body::after {
+		content: ')';
 	}
 }
 

@@ -1,0 +1,189 @@
+# Why I Love New Zealand
+
+In my second year of high school, an interest in the Dutch [Tulip Mania crash](https://en.wikipedia.org/wiki/Tulip_mania) sent me down a Wikipedia rabbit hole of financial market crashes. As I dug through them, I uncovered a peculiar section of the [Black Monday stock crash of 1987](https://en.wikipedia.org/wiki/Black_Monday_(1987)): on October 19, 1987, the US stock market plunged 22.6% in a single day – sparked by US trade deficits, rising interest rates, and the rise of automated program trading.
+
+However, the US Federal Reserve pumped liquidity back into the economy, and in turn, nearly every economy in the world felt no real lasting effect. It was merely a blip on a chart.
+
+Except... New Zealand.
+
+<figure class="plate wide">
+<picture>
+<source media="screen and (max-width: 760px)" srcset="/blog/why_i_love_new_zealand/recovery-phone.svg" width="342" height="430" />
+<img src="/blog/why_i_love_new_zealand/recovery.svg" width="840" height="520" alt="Line chart of share prices from 1986 to 1992, with September 1987 set to 100. Both markets fall after Black Monday. The United States passes 100 again in 1989 and ends 1992 at 135. New Zealand keeps falling and ends 1992 at 40." />
+</picture>
+<figcaption>Wall Street was back above its pre-crash level within two years. Five years on, New Zealand shares were still down 60%.</figcaption>
+</figure>
+
+This was one of the only countries in the world to suffer a full-on recession for years afterward.
+
+<p class="turn">I wanted to know: why?</p>
+
+The Wikipedia article gave me a wholly insufficient answer.
+
+My attempt to answer that question evolved into a lifelong infatuation with New Zealand – its economic and social history, its culture, its landscape.
+
+What I discovered was far more profound than a stock crash.
+
+New Zealand is the social laboratory – the petri dish, if you will – of modern Western public policy. It is an isolated, English-speaking island country with a small population and young, [flexible](https://www.amazon.com/Surfing-Cut-Uncomputable-Nature-Things/dp/B0GKJ3NLJS) institutions. Ideas that take decades to grind through Parliament in London or Congress in Washington DC get enacted in Wellington [in a single term](https://www.auckland.ac.nz/en/news/2021/12/03/nzs-fastest-law-in-the-west.html).
+
+New Zealand compresses centuries of Western political evolution into a remarkably short period, allowing us to see what happens when political philosophies are taken to their logical conclusions. I believe that people who care about enacting better social and economic policy should pay much closer attention to New Zealand.
+
+Here is the story of New Zealand, and what the rest of the world can learn from it.
+
+## 1. A brief but hopefully fascinating history
+
+New Zealand's human history starts with the Māori people. Around 1250–1300 CE, these Eastern Polynesian navigators crossed the open Pacific and became the first humans to reach the islands.
+
+At that time, there were no native land mammals apart from bats, so these early settlers lived off marine life and giant flightless birds like the moa. With no land mammals to herd or graze, survival demanded agricultural ingenuity. Over the centuries before Europeans settled, the Māori built a civilization with agricultural innovation at its core.
+
+<figure class="plate beside">
+<img class="portrait" src="/blog/why_i_love_new_zealand/moa.webp" width="704" height="1043" alt="Engraving of a moa standing among ferns, towering over three kiwi at its feet." />
+<figcaption>A moa towers over the kiwi at its feet, as imagined by the geologist Ferdinand von Hochstetter. Published in 1888.</figcaption>
+</figure>
+
+Europeans made first contact in the 1600s with [the Dutch](https://teara.govt.nz/en/european-discovery-of-new-zealand), followed by James Cook in the 1700s, who charted the islands in 1769–70 and sent back reports to the British Crown of a land full of timber, flax (used for naval rope and sails), and fertile soil close to Australia.
+
+While Australia had become the dumping ground for Britain's convicts after the US seceded from British colonial rule, its eastern counterpart drew land-grabbing opportunists looking to extract resources and land from the Māori to export to the other colonies. Eventually the British Crown recognized the mess unfolding between the Māori and these frontier speculators, and formally colonized the islands in 1840 with the Treaty of Waitangi – named after the beautiful bay where it was signed – recognizing Māori property rights on paper, and subsequently [brazenly violating them in practice](https://nzhistory.govt.nz/land-confiscation-law-passed).
+
+<figure class="plate wide">
+<img class="photo" src="/blog/why_i_love_new_zealand/bay-of-islands.webp" width="1344" height="742" alt="Forested islands and a sheltered lagoon in the Bay of Islands, seen from a hilltop lookout." />
+<figcaption>The Bay of Islands today, from the lookout on Motuarohia. <a href="https://commons.wikimedia.org/wiki/File:Lookout_over_Motuarohia_Island_(Roberton_Island).jpg">Photo</a> by Pseudopanax, regraded, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</figcaption>
+</figure>
+
+This kicked off a wave of migration from Britain as New Zealand became an official colony. Choosing to migrate to New Zealand in 1840 meant leaving your loved ones behind and moving roughly 12,000 miles (19,000 kilometres) to the edge of the world. Unlike Australia, whose early European population was largely convicts, New Zealanders – like Americans – were the people bold enough to move to a set of islands at the bottom of the world for a better life.
+
+Those ships carried two very different kinds of ambition: wealthy British speculators who pined for vast tracts of cheap land, and thousands of entrepreneurs and agricultural workers escaping falling wages and Britain's increasingly entrenched Industrial Revolution class ladder.
+
+<figure class="plate">
+<img class="photo" src="/blog/why_i_love_new_zealand/emigrants.webp" width="1344" height="988" alt="Oil painting of a large family in tartan with their sheep and luggage on a Scottish shore, a ship waiting behind them." />
+<figcaption>The Mackay family before sailing for New Zealand in 1844, painted by William Allsworth. Te Papa.</figcaption>
+</figure>
+
+## 2. The Great Western Petri Dish
+
+Fifty years after the Treaty, New Zealand was developing symptoms of the class divisions that had long plagued Britain. By 1891, [fewer than 600 individuals or companies controlled over 60% of New Zealand's land](https://teara.govt.nz/en/land-ownership/page-4).
+
+As land concentrated in fewer hands, more people began to question who owned it. The advent of refrigeration was also making it easier to earn a living on a small farm.
+
+<figure class="plate">
+<img class="photo" src="/blog/why_i_love_new_zealand/dunedin.webp" width="754" height="433" alt="Black and white photograph of the three-masted sailing ship Dunedin tied up at a wharf." />
+<figcaption>The <em>Dunedin</em> at Port Chalmers in 1882, loading the first frozen meat shipped from New Zealand to Britain.</figcaption>
+</figure>
+
+British and American progressive thought began to seep into New Zealand's political circles [[sn: These reformers drew straight from Henry George and Britain's Fabian Society, which advocated for gradual socialist reform.]] – and in 1891, New Zealand's newly formed Liberal Party took office. [[sn: This was in large part because New Zealand had passed universal male suffrage in 1879, before the large landowners could secure a lasting hold on government.]]
+
+These newly minted progressives could enact policy at a pace their intellectual forebears could only dream of – mostly because New Zealand was such a young nation, and didn't have an entrenched equivalent of institutions like Britain's [House of Lords](https://en.wikipedia.org/wiki/House_of_Lords).
+
+In one fell swoop, the new Liberal government passed some of the world's first progressive land and income taxes, broke up concentrated estates, and in 1893 made New Zealand the first self-governing country in the world to pass universal women's suffrage. This was a landmark in New Zealand's history – the moment it truly became **the social laboratory of the world** for Western thought and policy.
+
+What followed is what I call:
+
+## 3. The Pendulum of Western democracy
+
+To see this pendulum in full swing, let's walk through four generations of one New Zealand family from 1890 to now, à la [*Pachinko*](https://en.wikipedia.org/wiki/Pachinko_(novel)).
+
+[[pendulum: You | 1890 | 0 | -20]]
+
+Let's start with you, casting a ballot in 1890. At the time, you work other people's land for wages. Thanks to that 1879 suffrage law (nearly forty years before your counterparts [back in Britain](https://en.wikipedia.org/wiki/Representation_of_the_People_Act_1918)), you have the power to vote for a government that will break up the large estates so you can buy land yourself.
+
+[[pendulum: You | 1912 | -20 | 28]]
+
+They get elected! And by 1912, the new Liberal party has [bought up 223 of these large estates](https://teara.govt.nz/en/land-ownership/page-5) and leased the land out to small farmers like you. You run your own farm, but the Crown still owns the land. You want to own the land outright and laws that protect the business you're building. The progressives' own success cost them their voters: the new class of small farmers drifted conservative. In 1912, the conservative Reform Party beat the Liberals, [promising farmers on leased Crown land the right to own it outright](https://teara.govt.nz/en/land-ownership/page-6).
+
+By the early 1930s, you own your farm, and you ship wool, meat, and butter to Britain (which bought [over 80% of New Zealand's exports](https://teara.govt.nz/en/overseas-trade-policy/print) by the late 1930s). The price at which you can sell these commodities is set by the British on the other side of the world.
+
+In 1932, the Great Depression collapsed agricultural exports and that vulnerability felt existential. You and many similar [Kiwis](https://en.wikipedia.org/wiki/Kiwi_(nickname)) (New Zealanders) wanted a floor nobody could fall through.
+
+[[pendulum: You | 1935 | 28 | -36]]
+
+In 1935, with America's New Deal underway, FDR-inspired ideas shifted the pendulum away from the conservatives, and a progressive government went on to pass a wide sweep of welfare policy – including a 40-hour work week, [state housing](https://nzhistory.govt.nz/culture/we-call-it-home/timeline), guaranteed dairy prices, and [free healthcare and universal pensions](https://nzhistory.govt.nz/social-security-act-passed).
+
+<figure class="plate wide">
+<img class="photo" src="/blog/why_i_love_new_zealand/dixon-street.webp" width="1344" height="971" alt="Black and white photograph of washing drying on the flat roof of an apartment block, with Wellington's hillside houses behind." />
+<figcaption>Washing day on the roof of the Dixon Street state flats in Wellington, around 1940. <a href="https://commons.wikimedia.org/wiki/File:State_Housing,_New_Zealand_(9721745436).jpg">Archives New Zealand</a>, cropped, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>.</figcaption>
+</figure>
+
+[[pendulum: Your kids | 1973 | -36 | -47]]
+
+Your kids took over the farm inside that insulated world. While Britain remained your main agricultural customer, New Zealand (having quietly gained full independence from Britain after WW2) drifted apart over the next few decades. When Britain joined the European Economic Community (EEC) in 1973, your kids began losing the [preferential, tariff-free trade access](https://teara.govt.nz/en/overseas-trade-policy/page-4) they once possessed to their largest market.
+
+In those years, New Zealand took the experiment in welfare far enough to build [one of the most heavily regulated economies outside the communist bloc](https://teara.govt.nz/en/law-and-the-economy/page-3) – guaranteeing minimum prices for what your family's farm exported (e.g., when global wool or lamb prices dropped, the government paid the difference), setting most labor wages, and requiring government approval just to buy foreign currency or move money overseas. All the while, the country still lived off the farm: in 1960, [meat, wool, and dairy made up 84% of everything New Zealand exported](https://teara.govt.nz/en/factory-industries/page-5).
+
+<div class="stat"><b>84%</b><span>of New Zealand’s exports in 1960 were meat, wool, or dairy</span></div>
+
+By the 70s, global oil shocks and losing Britain as a primary trade partner hit extremely hard. Your kids elected conservative leader [Robert Muldoon](https://nzhistory.govt.nz/people/robert-muldoon), who promised a generous universal pension and protection for living standards. Conservative or not, he leaned even harder on the state, borrowing heavily overseas for "Think Big" energy projects to cut oil imports. Those projects only made sense if oil stayed expensive. When oil fell in the 1980s, the financial case vanished – and the debt stayed.
+
+<figure class="plate wide">
+<img class="photo" src="/blog/why_i_love_new_zealand/clyde-dam.webp" width="1008" height="668" alt="A red tower crane beside a half-built concrete dam in a bare, brown river valley." />
+<figcaption>The Clyde Dam, a “Think Big” project, going up around 1986. <a href="https://commons.wikimedia.org/wiki/File:Clyde_Dam_Under_Construction.jpg">Photo</a> by Benchill, regraded, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</figcaption>
+</figure>
+
+[[pendulum: Your grandkids | 1984 | -47 | 48]]
+
+By 1984, your grandkids are running the farm, and the bill for the welfare came due. [The fiscal deficit had hit 9.3% of GDP](https://ag.purdue.edu/commercialag/home/paer-article/getting-the-government-out-of-agriculture-lessons-from-new-zealand/), and the agricultural subsidies that kept the family farm going cost NZ$1.1 billion – a third of the government deficit.
+
+Tired of the conservatives who got them into this mess, your grandkids vote for the progressive Labour party. Bracing for a crash, investors holding New Zealand currency had been [pulling their money](https://www.eastonbh.ac.nz/1989/09/from_run_to_float_the_making_of_the_rogernomics_exchange_rate_policy/) since the election was called [[sn: Similar to [Argentina's 2019 primary election](https://www.bbc.com/news/business-49323553), when the peso fell 15% in a day.]], nearly emptying the central bank's foreign reserves and forcing an immediate [20% devaluation](https://teara.govt.nz/en/video/23969/devaluing-the-dollar) in the NZ dollar, making already expensive imports like oil even pricier.
+
+## Rogernomics and the Chicago School era
+
+This brings us to "Rogernomics" – the reforms that ultimately turned Black Monday into a years-long recession in New Zealand.
+
+In 1984, Finance Minister Roger Douglas swung the pendulum right back, drawing on Milton Friedman's Chicago economics and the wave of Reaganism and Thatcherism sweeping the West. He cut off your family's farm subsidies almost overnight, removed all restrictions on moving money in and out of the country, stopped the government from fixing the exchange rate (letting the market set the dollar's value instead), and removed caps on interest rates and how much banks could lend.
+
+Rogernomics moved at blitzkrieg pace – Douglas believed simultaneous reforms reinforced each other, and that gradual reform would only give vested interests time to build up immunity and block the change he required. 
+
+What this meant: removing NZ's lending caps meant banks could suddenly lend far more freely. Pouring cheap, newly available loans into a tiny, previously sealed-off Western economy triggered a speculative frenzy for foreign investors. Foreigners wanted in, the market started skyrocketing, and [a record 309 companies](https://www.nzgeo.com/stories/black-tuesday-2/) listed on the exchange by 1987. Everyday New Zealanders watched the boom and bought into the hype. Over three years, [over 40% of ordinary adult New Zealanders](https://www.nzgeo.com/stories/black-tuesday-2/) along with heavily leveraged corporate investment firms piled into the sharemarket. [Greed was good!](https://www.youtube.com/watch?v=VVxYOQS6ggk)
+
+[[pendulum: Your grandkids | 1987 | 48 | 68 | gold]]
+
+...Until October 1987, when the global market crashed. The US Fed flooded the American system with liquidity and the market bounced back. In New Zealand however, the Reserve Bank, sticking strictly to its [monetarist](https://en.wikipedia.org/wiki/Monetarism) fight against inflation, injected no capital – and had already pushed the short-term interest rates banks charge each other up to 26% earlier in 1987 to crush inflation that had surged into the high teens after [years of price freezes were lifted and a new national sales tax took effect](https://berl.co.nz/economic-insights/who-remembers-inflation).
+
+<figure class="plate wide">
+<picture>
+<source media="screen and (max-width: 760px)" srcset="/blog/why_i_love_new_zealand/boom-phone.svg" width="342" height="600" />
+<img src="/blog/why_i_love_new_zealand/boom.svg" width="840" height="700" alt="Two line charts of New Zealand from 1984 to 1989. Share prices nearly triple after the July 1984 election, then fall 56% between September 1987 and February 1988. The 90-day interest rate swings between 13% and 27% and stands at 26% in April 1987." />
+</picture>
+<figcaption>Short-term interest rates had reached 26% in April 1987, six months before the crash.</figcaption>
+</figure>
+
+So, blitzkrieg deregulation inflated the bubble, and harsh monetarist policy gave the pop no floor to bounce off. Subsequently, leveraged investment companies imploded, [share values halved within months](https://teara.govt.nz/en/stock-market/page-5), and commercial property collapsed because those firms had borrowed against inflated stock prices to build office towers in Auckland and Wellington 🫠. Your family – along with the rest of New Zealand – sank into a years-long recession.
+
+[[anim: newzealand/pendulum]]
+
+## 4. The explorer's paradox
+
+The market-oriented shift continued with deep welfare cuts in 1991, and New Zealand ended up with one of the most open economies on earth. However, policy after Rogernomics didn't do the country many favors... After the 1987 crash burned a generation of everyday investors, New Zealand was left with [a small local stock market making it increasingly hard for new companies to raise money](https://www.oecd.org/en/publications/oecd-economic-surveys-new-zealand-2026_3ec5de98-en/full-report/unlocking-capital-markets-to-drive-growth_d1f7a7f7.html), and tax rules that made buying houses a better deal than investing in actual businesses.
+
+Pair that with a population still burned by 1987, and the country ended up spending very little on research and new technology. Combine that with a small market of five million people at the bottom of the world, and [productivity and wages lagged behind](https://www.oecd.org/content/dam/oecd/en/publications/reports/2017/10/achieving-new-zealand-s-productivity-potential_ac9c1f7f/e8a2d791-en.pdf) places like Australia, the US, and the UK.
+
+[[pendulum: Your great-grandkids | Today | 68 | 40]]
+
+That brings us to a great irony of New Zealand. The pioneers who ventured there in 1250 CE and again in the 1800s are now leaving. Today, this shows up in the next generation packing up and leaving – giving New Zealand [one of the largest shares of people living abroad](https://www.oecd.org/content/dam/oecd/en/publications/reports/2019/09/improving-well-being-in-new-zealand-through-migration_011f9f44/f80dd3e3-en.pdf) in the developed world.
+
+[[anim: newzealand/voyage]]
+
+## 5. Key Takeaways
+
+New Zealand compresses centuries of Western political evolution into a remarkably short period. Hopefully following four generations of one family prompts a larger question:
+
+<p class="turn">why does democracy only seem to fix its mistakes by throwing out the last government and tearing everything down?</p>
+
+Political disagreement is inevitable, but I don't think violent political oscillation has to be.
+
+A key lesson I take away from New Zealand is to think one step further ahead about the logical consequences of our policies. Right now we pass laws assuming voters will be better off afterward – and stop thinking there. What happens *when* they are? We ignore how a policy changes the voters who live under it and locks in new incentives.
+
+I believe better institutions would measure policies against the goal they were meant to solve – and adjust or wind them down once they've done their job, before a crisis forces the next government to burn them down.
+
+Sweden built something akin to this idea into its pension system. When fewer workers are paying in than retirees are drawing out, an [automatic brake](https://nft.nu/en/new-swedish-pension-system-fair-and-sustainable-model) kicks in and trims payouts slightly until the books balance again. Politicians agreed on the rule ahead of time, so the system adjusts without waiting for a crisis.
+
+<figure class="plate">
+<picture>
+<source media="screen and (max-width: 760px)" srcset="/blog/why_i_love_new_zealand/brake-phone.svg" width="342" height="290" />
+<img src="/blog/why_i_love_new_zealand/brake.svg" width="624" height="340" alt="Sketch of pension payouts and contributions over time. Contributions slow, a gap opens, the brake engages, and payouts bend down until the two lines meet." />
+</picture>
+<figcaption>The brake engages when contributions fall behind, and lets go when the books balance.</figcaption>
+</figure>
+
+New Zealand demonstrates that passing bold policy is easy when your side has the votes. Designing it to adapt once the world shifts around it is much harder.
+
+I adore New Zealand – its stunning beauty, its culture, and its history. And if you want to see what happens when Western ideas run at full speed, there is no better place on earth to watch. If this sparked a thought, feel free to [DM me](https://x.com/_sethmorton) or [email me](mailto:sethmorton05@gmail.com).

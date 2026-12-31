@@ -20,6 +20,7 @@
 	let jumped: number | undefined; // the section last chosen here, until you scroll on yourself
 	let present = $state(false);
 	let narrow = $state(false);
+	let covered = $state(false); // a wide plate is passing through the margin
 
 	const beads = $derived(Math.max(1, sections.length));
 	const bead = $derived(narrow ? TWIG : 6); // px from the svg's left edge to the beads
@@ -57,6 +58,7 @@
 				p.firstElementChild?.matches('strong') && p.textContent === p.firstElementChild.textContent
 		);
 		// Posts differ in which level they use for their sections.
+		const plates = all('.wide');
 		const heads =
 			[all('[data-section]'), all('h2'), all('h3'), all('h4'), bold].find((l) => l.length > 1) ??
 			[];
@@ -105,6 +107,10 @@
 			raf = requestAnimationFrame(() => {
 				raf = 0;
 				if (!prose) return;
+				covered = plates.some((plate) => {
+					const box = plate.getBoundingClientRect();
+					return box.left < left + width + 16 && box.top < 108 + length && box.bottom > 76;
+				});
 				const rest = document.documentElement.scrollHeight - innerHeight - scrollY;
 				const line = Math.max(Math.min(innerHeight / 3, 180), innerHeight - rest);
 				const tops = [prose, ...heads].map((h) => h.getBoundingClientRect().top);
@@ -161,6 +167,7 @@
 		class="blog-toc"
 		class:reading={active >= 0}
 		class:narrow
+		class:covered
 		aria-label="Contents"
 		aria-hidden={narrow || !sections.length}
 		data-read={read}
@@ -218,6 +225,11 @@
 		top: 92px;
 		font: 400 15px / 1.3 var(--font-body);
 		letter-spacing: -0.01em;
+		transition: opacity 260ms ease-out;
+	}
+	.covered {
+		opacity: 0;
+		pointer-events: none;
 	}
 	svg {
 		position: absolute;

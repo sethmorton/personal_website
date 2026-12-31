@@ -27,8 +27,12 @@ const cycles = {
 	'catsat/letters': 9.4,
 	'cubic/ledger': 11.2,
 	'cubic/loom': 10,
-	'notes/telegraph': 10.3
+	'notes/telegraph': 10.3,
+	'newzealand/pendulum': 13.6,
+	'newzealand/voyage': 14
 };
+// The still shown before playback, for reduced motion and in print; 60% through unless given.
+const posters = { 'notes/triangles': 8, 'newzealand/pendulum': 8.8, 'newzealand/voyage': 12.6 };
 const choices = process.argv.slice(2);
 const browser = await puppeteer.connect({
 	browserURL: process.env.CDP_URL,
@@ -132,7 +136,7 @@ try {
 				}
 			);
 			const buffer = Buffer.from(data, 'base64');
-			if (i === Math.round(key === 'notes/triangles' ? 8 * 24 : frames * 0.6))
+			if (i === Math.round((posters[key] ?? duration * 0.6) * 24))
 				writeFileSync(path.join(dir, `${name}.png`), buffer);
 			if (!encoder.stdin.write(buffer)) await once(encoder.stdin, 'drain');
 		}

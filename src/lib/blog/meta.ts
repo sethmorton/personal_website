@@ -81,6 +81,12 @@ export const BLOG_META: Record<string, BlogMeta> = {
 			'How new evidence reshapes earlier ideas, and why future AI architectures may need persistent, revisable state. An essay on co-construction and inference.',
 		type: 'article'
 	},
+	why_i_love_new_zealand: {
+		title: 'Why I Love New Zealand',
+		description:
+			'After Black Monday in 1987, New Zealand sank into a recession that lasted years. The story of the social laboratory of the world, and what everyone else can learn from it.',
+		type: 'article'
+	},
 	what_you_attend_to_cannot_be_static: {
 		title: 'What You Attend to Cannot Be Static',
 		description:

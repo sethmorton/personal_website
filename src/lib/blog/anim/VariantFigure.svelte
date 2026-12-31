@@ -57,6 +57,12 @@
 				preload="none"
 			></video>
 		{/key}
+		<img
+			class="still"
+			src={figurePosters[`./media/${category}/${current.name}.png`]}
+			alt={current.caption}
+			loading="lazy"
+		/>
 	</div>
 	<button class="motion-control" onclick={() => (paused = !paused)}>
 		{paused ? 'Play animation' : 'Pause animation'}
@@ -79,6 +85,15 @@
 		filter: var(--art);
 		mix-blend-mode: var(--art-blend);
 	}
+	/* The film's paper is one fixed tone and the page's follows the hour: let the page show. */
+	:global(:root:not([data-night])) video,
+	.still {
+		filter: brightness(1.09);
+		mix-blend-mode: multiply;
+	}
+	.still {
+		display: none;
+	}
 	.motion-control {
 		display: block;
 		margin: 0 auto;
@@ -94,5 +109,14 @@
 		font-size: 0.92rem;
 		line-height: 1.45;
 		color: var(--muted);
+	}
+	@media print {
+		video,
+		.motion-control {
+			display: none;
+		}
+		.still {
+			display: block;
+		}
 	}
 </style>

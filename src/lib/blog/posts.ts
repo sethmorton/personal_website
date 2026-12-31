@@ -14,6 +14,7 @@ import pathsNotPointsContent from '$lib/blog/content/paths_not_points.txt?articl
 import inferenceFilm from '$lib/blog/media/the-shape-of-inference.mp4?url';
 import theShapeOfInferenceContent from '$lib/blog/content/the_shape_of_inference.txt?article';
 import alignedAccelerationContent from '$lib/blog/content/aligned_acceleration.txt?article';
+import whyILoveNewZealandContent from '$lib/blog/content/why_i_love_new_zealand.txt?article';
 
 export type BlogPostEntry = {
 	title: string;
@@ -102,6 +103,12 @@ export const publishedBlogPosts: BlogPostEntry[] = [
 		content: theShapeOfInferenceContent,
 		teaser: inferenceFilm,
 		hiss: true
+	},
+	{
+		title: 'Why I Love New Zealand',
+		slug: 'why_i_love_new_zealand',
+		date: '2026-12-31',
+		content: whyILoveNewZealandContent
 	}
 ];
 

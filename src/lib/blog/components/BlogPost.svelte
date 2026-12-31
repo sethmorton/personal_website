@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import type { Article } from '$lib/blog/render';
 	import 'katex/dist/katex.min.css';
 	import VariantFigure from '$lib/blog/anim/VariantFigure.svelte';
@@ -54,6 +55,38 @@
 	};
 	const formattedDate = $derived(formatDate(publishDate));
 	let filmOpen = $state(false);
+
+	let article: HTMLElement;
+
+	// Each `[[pendulum]]` hangs at the last era's angle until all of it can be seen, then swings.
+	onMount(() => {
+		const observer = new IntersectionObserver(
+			(entries) => {
+				for (const { isIntersecting, target } of entries) {
+					if (!isIntersecting) continue;
+					target.classList.replace('waiting', 'swinging');
+					observer.unobserve(target);
+				}
+			},
+			{ threshold: 1, rootMargin: '0px 0px -12% 0px' }
+		);
+		for (const pendulum of article.querySelectorAll('.pendulum')) {
+			pendulum.classList.add('waiting');
+			observer.observe(pendulum);
+		}
+		return () => observer.disconnect();
+	});
+
+	/** Pictures below the fold load lazily: fetch them all, so none prints blank. */
+	async function print() {
+		await Promise.all(
+			[...article.querySelectorAll('img')].map((img) => {
+				img.loading = 'eager';
+				return img.decode().catch(() => {}); // a missing picture should not stop the page
+			})
+		);
+		window.print();
+	}
 </script>
 
 <div class="post-shell">
@@ -63,13 +96,15 @@
 			class="text-link"
 			href={backHref}
 			onclick={(event) => {
-				if (!restoreScroll || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+				if (!restoreScroll || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+					return;
 				event.preventDefault();
 				history.back();
 			}}>Back</a
 		>
+		<button class="text-link" onclick={print}>Save as PDF</button>
 	</div>
-	<article class="post-content">
+	<article class="post-content" bind:this={article}>
 		<header class="blog-hero">
 			{#if image}
 				<div class="hero-figure">
@@ -124,6 +159,8 @@
 		max-width: var(--page-width);
 		margin: 0 auto;
 		padding: var(--space-page) 24px 0;
+		display: flex;
+		justify-content: space-between;
 	}
 	.post-content {
 		width: 100%;
@@ -264,6 +301,27 @@
 		}
 	}
 
+	@media print {
+		.post-nav,
+		.film {
+			display: none;
+		}
+		.post-content {
+			max-width: none;
+			padding: 0;
+		}
+		.blog-hero {
+			margin: 0 0 2.5rem;
+		}
+		.hero-figure {
+			height: 200px;
+			margin-bottom: 1.5rem;
+		}
+		.hero-figure img {
+			animation: none;
+		}
+	}
+
 	:global(.katex) {
 		font-size: 1.1em;
 	}
@@ -281,7 +339,7 @@
 		border-radius: 0.2em;
 	}
 
- 	:global(.markdown-body) {
- 		color: inherit;
- 	}
- </style>
+	:global(.markdown-body) {
+		color: inherit;
+	}
+</style>

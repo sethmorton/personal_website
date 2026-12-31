@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: 'Source Sans 3'; font-weight: 400 500; src: url('/fonts/source-sans-3-normal-400-500.woff2') format('woff2'); }
+  html, body { margin: 0; background: #f7f4ec; }
+  canvas { width: 640px; height: 400px; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A pendulum swings between more state and more market, further each time: 1890, 1912, 1935, 1984. In 1987 it overshoots and falls back."></canvas>
+<script type="module">
+const W = 640, H = 400, D = 2, CYCLE = 13.6;
+const PAPER = '#f7f4ec', INK = '#28617a', DEEP = '#23485f', SKY = '#71929e', PALE = '#9badb0', WARM = '#ac8b50', MUTED = '#656975';
+const c = document.getElementById('c'); c.width = W * D; c.height = H * D;
+const g = c.getContext('2d'); g.scale(D, D);
+let seed = 1890;
+const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+const clamp = x => Math.max(0, Math.min(1, x));
+const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const RAD = Math.PI / 180, PX = 320, PY = 40, TIP = 74;
+const grain = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+
+// Each swing starts where the last one ended, and goes further.
+const swings = [
+  { year: '1890', to: -20, start: 0.5, time: 1.3, color: SKY },
+  { year: '1912', to: 28, start: 1.8, time: 1.6, color: PALE },
+  { year: '1935', to: -39, start: 3.4, time: 1.9, color: SKY },
+  { year: '1984', to: 45, start: 5.3, time: 2.2, color: INK },
+  { year: '1987', to: 55, start: 7.5, time: 1.1, color: WARM }
+];
+const FALL = 9.0, REST = 12.7;
+let from = 0;
+swings.forEach((s, k) => {
+  s.from = from; from = s.to; s.radius = 250 + k * 9;
+  s.grains = Array.from({ length: Math.abs(s.to - s.from) * 26 }, () => {
+    const u = rnd(); // a swing lingers at its ends, and leaves more ink there
+    return { u, a: s.from + (s.to - s.from) * (1 - Math.cos(Math.PI * u)) / 2, r: gauss() * 3.4, size: .3 + rnd() * .75, alpha: .2 + rnd() * .45 };
+  });
+});
+const swept = Array.from({ length: 900 }, () => ({ a: -30 + rnd() * 85, r: gauss() * 5, size: .3 + rnd() * .6, alpha: .1 + rnd() * .25 }));
+const bob = Array.from({ length: 620 }, () => { const q = Math.sqrt(rnd()) * 15, w = rnd() * 6.283; return [q * Math.cos(w), q * Math.sin(w), .35 + rnd() * .8, .35 + rnd() * .6]; });
+const rod = Array.from({ length: 700 }, () => [rnd(), gauss() * .8, .35 + rnd() * .5, .4 + rnd() * .5]);
+
+function state(t) {
+  if (t >= FALL) {
+    const u = t - FALL;
+    return { a: 55 * Math.exp(-1.25 * u) * Math.cos(2.5 * u) * (1 - ease((u - 2.7) / 1)), radius: 286 - 36 * ease(u / 3.4) };
+  }
+  let k = 0;
+  while (k < 4 && t >= swings[k + 1].start) k++;
+  const s = swings[k], u = clamp((t - s.start) / s.time), before = k ? swings[k - 1].radius : 250;
+  const shiver = k === 4 && u === 1 ? .35 * Math.sin((t - 8.6) * 42) : 0;
+  return { a: s.from + (s.to - s.from) * (1 - Math.cos(Math.PI * u)) / 2 + shiver, radius: before + (s.radius - before) * ease(u) };
+}
+const spot = (a, r) => [PX + r * Math.sin(a * RAD), PY + r * Math.cos(a * RAD)];
+const gold = t => ease((t - 7.7) / .8) * (1 - ease((t - 10) / 1.6));
+
+function hang(t, strength) {
+  const { a, radius } = state(t), [x, y] = spot(a, radius);
+  if (strength === 1) {
+    g.fillStyle = DEEP;
+    for (const [u, off, r, alpha] of rod) { const [px, py] = spot(a, u * (radius - 13)); g.globalAlpha = alpha; grain(px + off, py, r); }
+  }
+  for (const [color, share] of [[DEEP, 1 - gold(t)], [WARM, gold(t)]]) {
+    g.fillStyle = color;
+    for (const [dx, dy, r, alpha] of bob) { g.globalAlpha = alpha * strength * share; if (g.globalAlpha > .01) grain(x + dx, y + dy, r); }
+  }
+}
+function draw(t) {
+  t = t % CYCLE;
+  g.globalAlpha = 1; g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+  const fade = 1 - ease((t - REST) / .75);
+  for (const s of swings) {
+    const u = (t - s.start) / s.time;
+    if (u <= 0) break;
+    g.fillStyle = s.color;
+    for (const p of s.grains) if (p.u <= u) { const [x, y] = spot(p.a, s.radius + p.r); g.globalAlpha = p.alpha * fade; grain(x, y, p.size); }
+    const [x, y] = spot(s.to, 309);
+    g.globalAlpha = ease((u - .8) / .3) * fade; g.fillStyle = s.color === WARM ? WARM : DEEP;
+    g.font = '400 25px Georgia, serif'; g.textAlign = s.to < 0 ? 'right' : 'left'; g.fillText(s.year, x, y + 9);
+  }
+  if (t > FALL) {
+    g.fillStyle = WARM;
+    let low = 55; for (let q = FALL; q < t; q += .05) low = Math.min(low, state(q).a);
+    for (const p of swept) if (p.a > low) { const [x, y] = spot(p.a, 294 + p.r); g.globalAlpha = p.alpha * fade; grain(x, y, p.size); }
+  }
+  g.fillStyle = MUTED; g.globalAlpha = .6;
+  for (let a = -TIP; a <= TIP; a += 2) grain(...spot(a, 286), 1);
+  g.globalAlpha = 1; g.font = "400 22px 'Source Sans 3'";
+  g.textAlign = 'left'; g.fillText('More state', 6, 100);
+  g.textAlign = 'right'; g.fillText('More market', 634, 100);
+  for (let i = 5; i > 0; i--) if (t - i * .035 > 0) hang(t - i * .035, .1);
+  hang(t, 1);
+  g.globalAlpha = 1; g.fillStyle = DEEP; g.fillRect(PX - 26, PY - 5, 52, 2.5); grain(PX, PY, 3.4);
+}
+await document.fonts.load("22px 'Source Sans 3'");
+const tick = now => { draw(now / 1000); requestAnimationFrame(tick); };
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

@@ -34,20 +34,22 @@
 	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* After dark (src/lib/lab/daylight.ts). */
-:root[data-night] {
-	color-scheme: dark;
-	--paper: #0c1a2c;
-	--ink: #e8ebe6;
-	--muted: #a3b1bf;
-	--blue: #93c6dc;
-	--rule: #2c3f55;
-	--gold: #f0b954;
-	--grass: #8fc0a6;
-	--ink-blend: lighten;
-	/* Ink turns light and keeps its hue; the picture's paper, now near black, screens away. */
-	--art: invert(1) hue-rotate(180deg) contrast(1.2) brightness(1.1);
-	--art-blend: screen;
+/* After dark (src/lib/lab/daylight.ts), on screens only: paper is always printed by day. */
+@media screen {
+	:root[data-night] {
+		color-scheme: dark;
+		--paper: #0c1a2c;
+		--ink: #e8ebe6;
+		--muted: #a3b1bf;
+		--blue: #93c6dc;
+		--rule: #2c3f55;
+		--gold: #f0b954;
+		--grass: #8fc0a6;
+		--ink-blend: lighten;
+		/* Ink turns light and keeps its hue; the picture's paper, now near black, screens away. */
+		--art: invert(1) hue-rotate(180deg) contrast(1.2) brightness(1.1);
+		--art-blend: screen;
+	}
 }
 
 @media (min-width: 1024px) and (min-height: 700px) {

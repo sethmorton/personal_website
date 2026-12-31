@@ -32,4 +32,8 @@ Run `npm run check`, `npm run build`, and `CDP_URL=<Chromium debugging URL> BASE
 
 `.vercelignore` excludes `static/anim/` and `static/teaser/` from deployment uploads: these are local render sources, originals, and studies. The imported delivery files under `src/lib/blog/` remain in production. Keep originals in Git; do not make the public article depend on the excluded paths.
 
+Every post can be saved as a PDF from the link opposite Back. Printing always uses the day palette on white, shows each figure's poster instead of its video, and sets sidenotes in brackets where they fall. Posters are chosen in `scripts/render-figures.mjs`.
+
+For long historical essays, `[[pendulum: You | 1912 | -20 | 28]]` hangs a pendulum that swings from the last year's angle to this one's as the reader arrives (syntax in `render.ts`), `.plate.wide` opens a picture out past the text while the contents nerve steps aside, `.plate.beside` stands a caption next to a portrait plate, `.stat` holds one number against the whole, and `.turn` sets a question the essay turns on. Photographs and paintings take the class `photo`, so night dims them and never inverts them. A pendulum waits for `BlogPost.svelte` to see it and swings once. Plates and `.stat` settle in on CSS view timelines. All of it is simply still in print and with reduced motion.
+
 Article markers can select a particular existing variant, for example `[[anim: cubic/springs]]` for the intuitive demonstration and `[[anim: cubic/ledger]]` for its cost comparison. A plain `[[anim: cubic]]` uses the group’s first variant.

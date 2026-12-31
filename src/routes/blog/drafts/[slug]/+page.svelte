@@ -30,7 +30,7 @@
 		{/if}
 		<BlogPost
 			content={selectedBlogPost.content}
-			publishDate={`Draft · ${selectedBlogPost.date}`}
+			publishDate={`Draft, ${selectedBlogPost.date}`}
 			image={selectedBlogPost.image ?? `/blog/${slug}.webp`}
 			backHref="/blog/drafts"
 		/>
