@@ -11,7 +11,9 @@
 	import { mountInk } from '$lib/lab/inkNeurons';
 	import traceUrl from '$lib/lab/trace.json?url';
 
-	const RELATED = [[1, 2], [0, 2], [0, 1], [4], [3]];
+	let { data } = $props();
+	let named = $state<string>();
+	const RELATED = [[], [2, 3], [1, 3], [1, 2], []];
 	// Only the server-rendered homepage enters with the cell still growing.
 	const arriving = !browser || !!document.querySelector('main.arriving');
 	let home: HTMLElement;
@@ -135,6 +137,24 @@
 					</li>
 				{/each}
 			</ul>
+			<nav class="more" aria-labelledby="more-label" data-text>
+				<p id="more-label" class="more-label">More essays</p>
+				<p class="more-name" aria-hidden="true">{named ?? 'More essays'}</p>
+				<div class="plates">
+					{#each data.moreWriting as post}
+						<a
+							href={post.href}
+							onpointerenter={() => (named = post.title)}
+							onpointerleave={() => (named = undefined)}
+							onfocus={() => (named = post.title)}
+							onblur={() => (named = undefined)}
+						>
+							<img src="/blog/{post.slug}.thumb.webp" alt="" />
+							<span class="plate-title">{post.title}</span>
+						</a>
+					{/each}
+				</div>
+			</nav>
 		</section>
 	</div>
 	<Grass {arriving} />
@@ -390,6 +410,54 @@
 		font: 400 clamp(12px, 0.85cqw, 31px) / 1.5 var(--font-ui);
 		color: color-mix(in srgb, var(--ink) 70%, var(--paper));
 	}
+	.more {
+		display: block;
+		margin-top: clamp(20px, 2.2cqw, 72px);
+		font: 400 clamp(13px, 0.95cqw, 36px) / 1.4 var(--font-body);
+		letter-spacing: 0;
+	}
+	.more-name {
+		color: color-mix(in srgb, var(--ink) 70%, var(--paper));
+		font-style: italic;
+		white-space: nowrap;
+	}
+	/* The name line stands in for both on a pointer screen; phones print every title. */
+	.more-label,
+	.plate-title {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.plates {
+		display: flex;
+		justify-content: space-between;
+		margin-top: 0.6em;
+	}
+	.plates a {
+		position: relative;
+		width: 11%;
+	}
+	.plates img {
+		display: block;
+		width: 100%;
+		aspect-ratio: 1;
+		object-fit: contain;
+		opacity: 0.75;
+		mix-blend-mode: multiply;
+		transition:
+			opacity 180ms ease-out,
+			translate 180ms ease-out;
+	}
+	:global(:root[data-night]) .plates img {
+		filter: var(--art);
+		mix-blend-mode: var(--art-blend);
+	}
+	.plates a:is(:hover, :focus-visible) img {
+		opacity: 1;
+		translate: 0 -3px;
+	}
 	.home :global(a:focus-visible) {
 		outline: 2px solid var(--blue);
 		outline-offset: 5px;
@@ -465,6 +533,7 @@
 		.home :global(a),
 		.pen-link,
 		.title-words,
+		.plates img,
 		.portrait img,
 		.portrait svg {
 			transition: none;
@@ -589,6 +658,48 @@
 			font-size: 0.9375rem;
 			line-height: 1.4;
 			text-wrap: pretty;
+		}
+		.more {
+			order: 0;
+			max-width: none;
+			margin: 3rem 0 0;
+			font-size: 1rem;
+		}
+		.more-name {
+			display: none;
+		}
+		.more-label {
+			position: static;
+			width: auto;
+			height: auto;
+			clip-path: none;
+			font-size: clamp(1.1rem, 5.4vw, 1.55rem);
+			font-style: italic;
+			letter-spacing: -0.03em;
+		}
+		.plates {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 1.5rem 1.25rem;
+			margin-top: 1.25rem;
+		}
+		.plates a {
+			width: auto;
+		}
+		.plates img {
+			width: 64px;
+			object-position: left center;
+			opacity: 1;
+		}
+		.plate-title {
+			position: static;
+			display: block;
+			width: auto;
+			height: auto;
+			clip-path: none;
+			margin-top: 0.5rem;
+			line-height: 1.3;
+			text-wrap: balance;
 		}
 	}
 </style>

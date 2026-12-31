@@ -1,6 +1,12 @@
 // Curated "Selected writing" list shown on the homepage, newest first (dates in blog/posts.ts).
 export const selectedWriting = [
 	{
+		title: 'Why I Love New Zealand',
+		description:
+			'How a 1987 stock market crash led me to the social laboratory of the world, and what we can learn from it.',
+		href: '/blog/why_i_love_new_zealand'
+	},
+	{
 		title: 'The Shape of Inference',
 		description:
 			'How new evidence changes what came before, and why reasoning needs a persistent, revisable state.',
@@ -17,12 +23,6 @@ export const selectedWriting = [
 		description:
 			'Why fixed attention keeps models from learning continuously, and how thermodynamic computing could let them adapt in real time.',
 		href: '/blog/what_you_attend_to_cannot_be_static'
-	},
-	{
-		title: 'The Black Box of Biology',
-		description:
-			'The differences in building software for biology vs software for everything else.',
-		href: '/blog/the_black_box_of_biology'
 	},
 	{
 		title: 'On Growth and the Low-Hanging Fruit of Immortality',
