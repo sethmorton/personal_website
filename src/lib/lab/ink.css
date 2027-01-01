@@ -97,8 +97,8 @@
 }
 
 @media (max-width: 760px) {
-	/* Match the specificity of the scoped homepage styles. */
-	.home.home {
+	/* Outrank the scoped homepage styles regardless of bundle order. */
+	main.home.home {
 		display: grid;
 		grid-template-areas: 'intro' 'list';
 		grid-template-columns: minmax(0, 600px);
@@ -106,6 +106,8 @@
 		align-content: start;
 		height: auto;
 		min-height: 100svh;
+		overflow-x: clip;
+		overflow-y: visible;
 		padding-bottom: 14rem; /* the grass, and its words */
 		.content {
 			display: contents;
