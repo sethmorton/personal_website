@@ -4,7 +4,8 @@
     python3 scripts/build-cajal-trace.py    # any Python 3.10+ with numpy, opencv-python, Pillow
 
 Reads static/teaser/plates/cajal.jpg; writes src/lib/lab/trace.json (the Packed format in
-src/lib/lab/ink.ts) and static/ink/phone-figure.webp, plus previews in .render-cache/cajal/.
+src/lib/lab/ink.ts), plus previews in .render-cache/cajal/. The phone placeholder comes from
+build-cajal-plate.py.
 
 The scan is cleaned (caption and the letters a-d erased), rotated so the apical tree
 reaches for the essay column, thinned to centrelines and re-drawn as smooth variable-width
@@ -37,6 +38,7 @@ TERMINAL = (6.0, 0.94)  # essay dot radius (plate px) and ink
 CLIP_X = 962  # nothing but the five terminal paths crosses this
 CLEAR = 60  # plate px around each essay dot left to its terminal line alone
 STIPPLE_R = 380  # plate px from the soma: farther thick parts are drawn as strokes
+TUCK = 10.0  # plate px a stroke runs into a stippled limb while tapering out
 EASE = 55  # plate px from its dot where each terminal line starts easing into it
 PHONE_CROP = (0, 0.64, 0.12, 0.86)  # x0, x1, y0, y1; must match src/lib/lab/fit.ts
 
@@ -52,6 +54,12 @@ ROT, SCALE = 71.0, 0.33
 # each within a few degrees of its dot's bearing from the soma, reached from the left.
 TIP_HINTS = [(904, 240), (945, 306), (979, 449), (927, 633), (834, 715)]
 PORE = 120  # working px²: enclosed gaps up to this are stipple pores, filled before thinning
+# Pre-spline plate polygon around the myelinated axon bar, collaterals and cut stump.
+AXON_LOOP = np.array([
+    [326, 796], [445, 805], [564, 663], [582, 668], [486, 804],
+    [585, 806], [626, 696], [646, 696], [625, 815], [655, 846],
+    [630, 855], [585, 840], [326, 836],
+], np.int32)
 
 
 def clean(g: np.ndarray) -> np.ndarray:
@@ -93,19 +101,20 @@ def build() -> dict:
     d = clean(g)
     cv2.imwrite(str(CACHE / 'cleaned_plate.png'), (255 - d * 255).astype(np.uint8))
     wd = compose(d)
+    cv2.fillPoly(wd, [AXON_LOOP * F], 0.0)
 
     # Coarse centrelines: blur bridges the stipple of the dotted fibres into continuous ones.
     coarse = fill_pores(blur(wd, 2.2) > 0.2, PORE)
     # Thick parts: the soma's body, trunk and dendrites down to where they genuinely thin. Fat
     # stretches out in the crown (squeezed by the spline) stay pen strokes: stippled there,
     # they read as blots.
-    thick = cv2.morphologyEx(coarse.astype(np.uint8), cv2.MORPH_OPEN, disk(7))
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(thick, connectivity=8)
-    big = stats[:, cv2.CC_STAT_AREA] > 6000
+    thick = cv2.morphologyEx(coarse.astype(np.uint8), cv2.MORPH_OPEN, disk(8))
+    _, lab, stats, _ = cv2.connectedComponentsWithStats(thick, connectivity=8)
+    big = stats[:, cv2.CC_STAT_AREA] > 9000
     big[0] = False
     gy, gx = np.mgrid[0:H * F, 0:W * F]
-    thick = (cv2.dilate(big[lab].astype(np.uint8), disk(3)) > 0) & (np.hypot(gx / F - SOMA[0], gy / F - SOMA[1]) < STIPPLE_R)
-    skel = prune(thin(coarse), spur=10)
+    thick = (cv2.dilate(big[lab].astype(np.uint8), disk(2)) > 0) & (np.hypot(gx / F - SOMA[0], gy / F - SOMA[1]) < STIPPLE_R)
+    skel = prune(thin(coarse), spur=17)  # longer cuts leave an isolated crown stretch in the night tree
     sk = Skeleton(skel)
     width = np.maximum(blur(wd, 2.5) * 2.5 * SQRT2PI,
                        2 * cv2.distanceTransform((blur(wd, 1.0) > 0.35).astype(np.uint8), cv2.DIST_L2, 3) - 1) * 1.2 / F
@@ -138,7 +147,14 @@ def build() -> dict:
     soma = int(np.argmin(((aff - SOMA) ** 2).sum(1)))
     lk, ix = lookup.tolist(), idx.tolist()
     reach, _ = dijkstra(sk, lk, ix, aff[:, 0].tolist(), aff[:, 1].tolist(), bridges, [soma])
-    ends = np.flatnonzero((sk.nb[idx] == 1) & np.isfinite(reach))
+    # A diagonal around an occupied corner is a redundant link, not a second arm at a tip.
+    degree = np.zeros(len(idx), np.int8)
+    for dy, dx in ((-1, 0), (0, -1), (0, 1), (1, 0)):
+        degree += sk.S[idx + dy * sk.W2 + dx]
+    for dy, dx in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+        yoff = dy * sk.W2
+        degree += sk.S[idx + yoff + dx] & ~(sk.S[idx + yoff] | sk.S[idx + dx])
+    ends = np.flatnonzero((degree == 1) & np.isfinite(reach))
     bearing = lambda P: np.degrees(np.arctan2(P[..., 1] - SOMA[1], P[..., 0] - SOMA[0]))
     chosen = [int(ends[np.argmin(np.hypot(*(aff[ends] - hint).T))]) for hint in TIP_HINTS]
     off = np.abs(bearing(aff[chosen]) - bearing(np.array(DOTS, float)))
@@ -166,8 +182,9 @@ def build() -> dict:
     # Distance along the fibres from the soma.
     src = int(np.argmin(((final - SOMA) ** 2).sum(1)))
     dist, pred = dijkstra(sk, lk, ix, final[:, 0].tolist(), final[:, 1].tolist(), bridges, [src])
-    print(f"reached {np.isfinite(dist).mean():.3f} of fibre pixels, {len(bridges)} bridged ends")
-    assert np.isfinite(dist[chosen]).all(), f'terminal tips {np.flatnonzero(~np.isfinite(dist[chosen]))} are not connected to the soma'
+    reached_pt = np.isfinite(dist)
+    print(f"reached {reached_pt.mean():.3f} of fibre pixels, {len(bridges)} bridged ends")
+    assert reached_pt[chosen].all(), f'terminal tips {np.flatnonzero(~reached_pt[chosen])} are not connected to the soma'
     pmask = np.zeros(len(idx), np.int64)
     paths = []
     for i, t in enumerate(chosen):
@@ -178,39 +195,47 @@ def build() -> dict:
         paths.append(np.array(path))
     attach = pmask.copy()
     for j in np.argsort(dist):
-        if not np.isfinite(dist[j]):
+        if not reached_pt[j]:
             break
         if not attach[j] and pred[j] >= 0:
             attach[j] = attach[pred[j]]
-    # Fragments the bridges missed take their distance and branch from the nearest reached
-    # fibre, so signals and the sway carry them along with their neighbours.
-    stray = np.flatnonzero(~np.isfinite(dist))
-    reached = np.zeros(skel.shape, np.uint8)
-    reached[py[np.isfinite(dist)], px[np.isfinite(dist)]] = 1
-    gap, lab = cv2.distanceTransformWithLabels(1 - reached, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-    ry, rx = np.nonzero(reached)
-    owner = np.zeros(lab.max() + 1, np.int64)
-    owner[lab[ry, rx]] = lookup[sk.flat(ry, rx)]
-    near = owner[lab[py[stray], px[stray]]]
-    dist[stray] = dist[near] + gap[py[stray], px[stray]] / F
-    attach[stray] = attach[near]
     single = lambda m: int(m).bit_length() - 1 if m and not m & (m - 1) else -1
     pb = np.array([(single(m) if single(m) >= 0 else 8 + m) if m else
                    (single(a) if single(a) >= 0 else 5) for m, a in zip(pmask, attach)])
-    pd = np.round(dist).astype(np.int64)
+    pd = np.zeros(len(idx), np.int64)
+    pd[reached_pt] = np.round(dist[reached_pt]).astype(np.int64)
 
     strokes, dots = [], []
-    # Fibres outside the thick parts.
+    # Fibres outside the thick parts, tucked into the stipple along their own chains.
     for ch in merge(sk, sk.chains()):
         j = lookup[np.array(ch)]
         y, x = py[j], px[j]
-        vis = ~thick[y, x]
+        reached = reached_pt[j]
+        vis = (~thick[y, x]) & reached
+        if not vis.any():
+            continue
+        arc = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(final[j], axis=0).T))])
         for run in np.split(np.arange(len(j)), np.flatnonzero(np.diff(vis.astype(int))) + 1):
             if not vis[run[0]] or len(run) < 2:
                 continue
-            jj = j[run]
-            emit(strokes, dots, final[jj], width[y[run], x[run]], peak[y[run], x[run]],
-                 pd[jj], pb[jj], pmask[jj], beads=True)
+            start, end = run[0], run[-1]
+            # Short chains that only emerge from one stippled edge read as dangling stipple.
+            if ((start == 0) != (end == len(j) - 1) and arc[-1] < TUCK
+                    and not pmask[j[run]].any()):
+                continue
+            i0, i1 = start, end
+            while i0 > 0 and reached[i0 - 1] and not vis[i0 - 1] and arc[start] - arc[i0 - 1] <= TUCK:
+                i0 -= 1
+            while i1 + 1 < len(j) and reached[i1 + 1] and not vis[i1 + 1] and arc[i1 + 1] - arc[end] <= TUCK:
+                i1 += 1
+            ext = slice(i0, i1 + 1)
+            jj = j[ext]
+            w, a = width[y[ext], x[ext]], peak[y[ext], x[ext]]
+            for tucked, edge in ((slice(0, start - i0), start), (slice(end - i0 + 1, None), end)):
+                u = np.clip(1.0 - np.abs(arc[ext][tucked] - arc[edge]) / TUCK, 0, 1)
+                w[tucked] = np.minimum(w[tucked], width[y[edge], x[edge]]) * (0.3 + 0.7 * u)
+                a[tucked] *= 0.15 + 0.85 * u
+            emit(strokes, final[jj], w, a, pd[jj], pb[jj], pmask[jj])
     # Each terminal path's last stretch as one unbroken pen line ending in its essay dot, so
     # stipple gaps on the traced fibre never leave it reading as dashes.
     # The spline can fold a tip's last few px back on themselves; the line keeps only the
@@ -244,6 +269,7 @@ def build() -> dict:
             u = ((s[j:] - s[j]) / (s[-1] - s[j]))[:, None]
             P[j:] = (1 - u) ** 3 * A + 3 * u * (1 - u) ** 2 * B1 + 3 * u ** 2 * (1 - u) * B2 + u ** 3 * D
         w = np.maximum(width[py[tail], px[tail]], 0.6 + 0.4 * smoothstep(s, 0, 20))
+        w = np.minimum(w, 1.35)
         a = np.maximum(peak[py[tail], px[tail]], 0.75)
         k = rdp(np.column_stack([P, w * 0.8, a * 1.5]), 0.28)
         strokes.append((P[k], w[k], a[k], pd[tail][k], pb[tail][k]))
@@ -260,6 +286,8 @@ def build() -> dict:
     shade = blur(wd, 3.0)
     yy, xx = np.nonzero(specks)
     j = by_label[near[yy, xx]]
+    keep = reached_pt[j]
+    yy, xx, j = yy[keep], xx[keep], j[keep]
     P = spline(np.stack([xx, yy], 1) / F)
     clear = np.min([np.hypot(*(P - dot).T) for dot in DOTS], 0) >= CLEAR
     radius, ink = 0.34 + 1.2 * shade[yy, xx] ** 1.3, np.minimum(1, tone[yy, xx] * 1.1)
@@ -273,22 +301,18 @@ def build() -> dict:
     return pack(strokes, dots, terminals)
 
 
-def emit(strokes, dots, P, w, a, d, b, own, beads: bool):
-    """One traced chain -> smoothed, clipped, simplified strokes (and its varicosities as dots).
+def emit(strokes, P, w, a, d, b, own):
+    """One traced chain -> smoothed, clipped, simplified strokes.
     Past the essay column only terminal paths survive (`own`, a bitmask of the paths a point is
     on); near each essay dot nothing does, as the terminal line drawn in build() arrives there."""
     P = smooth(P, 5)
-    w, a = smooth(w[:, None], 3)[:, 0], np.clip(smooth(a[:, None], 3)[:, 0], 0, 1)
+    w_cap = 1.55 - 0.50 * smoothstep(d, 220, 650)
+    w = np.clip(w, 0.55, w_cap)
+    w = np.minimum(smooth(w[:, None], 9)[:, 0], w_cap)
+    a = np.clip(smooth(a[:, None], 3)[:, 0], 0, 1)
     keep = ((P[:, 0] <= CLIP_X) | (own > 0)) & (P[:, 0] >= 0) & (P[:, 0] <= W) & (P[:, 1] >= 0) & (P[:, 1] <= H)
     for dot in DOTS:
         keep &= np.hypot(*(P - dot).T) >= CLEAR
-    if beads and len(w) >= 9:
-        win = np.lib.stride_tricks.sliding_window_view(np.pad(w, 10, mode='edge'), 21)
-        med = np.median(win, 1)
-        loc = np.lib.stride_tricks.sliding_window_view(np.pad(w, 5, mode='edge'), 11).max(1)
-        for i in np.flatnonzero((w > 1.5 * med) & (w >= loc) & (w > 1.6) & (med < 2.2) & keep):
-            if P[i, 0] <= CLIP_X:
-                dots.append((P[i, 0], P[i, 1], float(np.clip(0.45 * w[i], 0.9, 2.5)), float(a[i]), d[i], b[i]))
     for run in np.split(np.arange(len(P)), np.flatnonzero(np.diff(keep.astype(int))) + 1):
         if not keep[run[0]] or len(run) < 2:
             continue
@@ -388,11 +412,3 @@ if __name__ == '__main__':
     Image.fromarray(render(t, 3, 300, 560, (900, 450))).save(CACHE / 'plate-soma.png')
     Image.fromarray(render(t, 3, 0, 560, (1100, 1300))).save(CACHE / 'plate-basal.png')
     Image.fromarray(render(t, 2, 700, 140, (700, 700))).save(CACHE / 'plate-terminals.png')
-    # Phone placeholder: the PHONE_CROP window at the 390px-wide figure size, feathered like
-    # the live canvas, without the essay dots (the essays sit below the figure on phones).
-    x0, x1, y0, y1 = PHONE_CROP
-    k = 390 / ((x1 - x0) * W)
-    fig = render(t, k, x0 * W, y0 * H, (390, round((y1 - y0) * H * k)), ss=4, terminals=False).astype(np.float32)
-    ramp = np.minimum(1, np.minimum(np.arange(fig.shape[0]), fig.shape[0] - 1 - np.arange(fig.shape[0])) / 48)
-    fig = np.array(BG, np.float32) + (fig - BG) * ramp[:, None, None]
-    Image.fromarray(fig.round().astype(np.uint8)).save(ROOT / 'static/ink/phone-figure.webp', quality=82, method=6)

@@ -1,5 +1,5 @@
 // Where the ink plate goes on the homepage: measures the live layout (reads only) and says how
-// to bend the plate so the soma, the five axon dots and the drawing's empty zones land on it.
+// to bend the plate so the soma and the five axon dots land on it.
 // At night the same plate is stood upright, a tree in the gap between the columns.
 
 import { isNight } from './daylight';
@@ -7,21 +7,13 @@ import { SOMA } from './ink';
 import type { PlateMeta, PlateWarp } from './plate.worker';
 
 type Pt = [number, number];
-// Plate frame anchors (fractions), every 1/8 along each edge, pinned to the viewport frame:
-// fewer let the plate's edge bow inward between anchors and leave a bare strip.
-const FRAME = Array.from({ length: 8 }, (_, i) => i / 8).flatMap((f) => [
-	[f, 0],
-	[1, f],
-	[1 - f, 1],
-	[0, 1 - f]
-]);
 // The phone masthead fits the name into the upper left of this plate window.
-const PHONE_CROP = { x0: 0, x1: 0.64, y0: 0.12, y1: 0.86 };
+export const PHONE_CROP = { x0: 0, x1: 0.64, y0: 0.12, y1: 0.86 };
 
 export type Fit = { w: number; h: number; k: number; warp: PlateWarp };
 
 /** Each essay's dot, level with its title's first line and 20px to its left. */
-const dotsBeside = (essays: HTMLElement[], origin: DOMRect) =>
+export const dotsBeside = (essays: HTMLElement[], origin: DOMRect) =>
 	essays.map((el): Pt => {
 		const title = el.querySelector<HTMLElement>('[data-title]')!;
 		const r = title.getBoundingClientRect();
@@ -60,54 +52,47 @@ export function fitStrip(
 	return { w: box.width, h: box.height, k, warp };
 }
 
-/** Wide screens: the whole plate behind the page, bent onto it. */
-function fitPage(
-	{ W, H, plateDots }: PlateMeta,
-	home: HTMLElement,
-	essays: HTMLElement[]
-): Fit {
+/** Wide screens: the whole plate behind the page, its soma low on the left and its dots on the essays. */
+function fitPage({ H, plateDots }: PlateMeta, home: HTMLElement, essays: HTMLElement[]): Fit {
 	const w = home.clientWidth,
 		h = home.clientHeight;
 	const box = home.getBoundingClientRect();
 	const intro = home.querySelector('[data-intro]')!.getBoundingClientRect();
 	const dots = dotsBeside(essays, box);
-	const dx = Math.min(...dots.map((d) => d[0]));
-	const il = intro.left - box.left;
-	const soma: Pt = [
-		il + (dx - il) * 0.39,
-		// At least one dendrite length (~125 plate px) below the bio, so the tree clears the links.
-		Math.min(h * 0.85, Math.max(intro.bottom - box.top + (125 * h) / H, h * 0.678))
-	];
-	// The plate's empty zones beside the trunk are pinned just outside the real bio, so
-	// the ink flows around the words. The bio zone is pinned on its whole bottom edge:
-	// pinning only its right end let the left river rise under the last lines, where the
-	// halo then visibly cut the fibres.
-	const ir = intro.right - box.left + 24;
-	const ib = intro.bottom - box.top + 28;
-	const zones = [
-		[0.06, 0.06, il - 8, intro.top - box.top],
-		[0.36, 0.06, ir, intro.top - box.top],
-		[0.06, 0.47, il - 8, ib],
-		[0.2, 0.49, (il + ir) / 2, ib],
-		[0.36, 0.5, ir, ib]
-	];
-	const warp = {
-		src: [
-			SOMA,
-			...plateDots,
-			...FRAME.map(([fx, fy]) => [fx * W, fy * H]),
-			...zones.map(([fx, fy]) => [fx * W, fy * H])
-		],
-		dst: [
-			soma,
-			...dots,
-			...FRAME.map(([fx, fy]) => [fx * w, fy * h]),
-			...zones.map(([, , x, y]) => [x, y])
-		],
-		cells: [[...SOMA, 90], ...plateDots.map(([x, y]) => [x - 46, y, 60])]
+	const x = dots[0][0] * 0.45;
+	// Match the daytime real-ink soma, with its roots in the grass.
+	const y = Math.min(h * 0.85, Math.max(h * 0.8, intro.bottom - box.top + 0.165 * h));
+	// The cell keeps its own proportions: it is turned and sized so that the middle of its dots
+	// lands on the middle of the essays'. Sizing it by the width alone draws it too small.
+	const reach = (ends: number[][], [sx, sy]: Pt) => {
+		const mean = (i: number) => ends.reduce((sum, e) => sum + e[i], 0) / ends.length;
+		return [mean(0) - sx, mean(1) - sy];
 	};
-	return { w, h, k: h / H, warp };
+	const [px, py] = reach(plateDots, SOMA),
+		[qx, qy] = reach(dots, [x, y]);
+	const long = px * px + py * py;
+	const c = (px * qx + py * qy) / long,
+		s = (px * qy - py * qx) / long;
+	const k = Math.hypot(c, s);
+	// The two twigs on the crown's near side would reach into the bio: they lean out past it.
+	const clear = intro.right - box.left + (36 * h) / H;
+	const twigs = TWIGS.map(([tx, ty]): Pt => {
+		const dx = tx - SOMA[0],
+			dy = ty - SOMA[1];
+		return [Math.max(clear, x + c * dx - s * dy), y + s * dx + c * dy];
+	});
+	const warp = {
+		src: [SOMA, ...plateDots, ...TWIGS],
+		dst: [[x, y], ...dots, ...twigs],
+		cells: [[...SOMA, 90, Math.atan2(s, c)]]
+	};
+	return { w, h, k, warp };
 }
+/** The ends of the crown's two twigs nearest the bio, plate px. */
+const TWIGS = [
+	[609, 395],
+	[588, 495]
+];
 
 /**
  * The tree: places on the plate, and where each goes. Across, 0..1 is the gap the crown has;
@@ -212,11 +197,13 @@ export function textBoxes(home: HTMLElement, canvas: HTMLElement) {
 	const origin = canvas.getBoundingClientRect(),
 		boxes: number[][] = [];
 	for (const el of home.querySelectorAll('[data-text]')) {
+		// An essay's dot is beside its words, and their halo must not cut it.
+		const pad = el.closest('[data-essay]') ? 10 : 0;
 		const range = document.createRange();
 		range.selectNodeContents(el);
 		for (const r of range.getClientRects())
-			if (r.width > 0 && r.top < origin.bottom)
-				boxes.push([r.left - origin.left, r.top - origin.top, r.width, r.height]);
+			if (r.width > pad && r.top < origin.bottom)
+				boxes.push([r.left - origin.left + pad, r.top - origin.top, r.width - pad, r.height]);
 	}
 	return boxes;
 }

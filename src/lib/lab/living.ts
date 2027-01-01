@@ -143,8 +143,8 @@ export function spineSites(f: PlateMeta, tree: Float32Array[] | undefined, k: nu
 	});
 }
 
-/** How many spines show at learned strength `v` (0..1): a few from the first hover on. */
-export const spineCount = (v: number) => (v > 0 ? Math.min(CAP, 5 + Math.round(v * (CAP - 5))) : 0);
+/** Keep learned-path brightening without drawing synthetic spines. */
+export const spineCount = (_v: number): number => 0;
 
 /**
  * Each essay's first spineCount(learned[e]) spines as instances on their segments at `xy` (css

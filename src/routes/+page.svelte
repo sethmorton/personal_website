@@ -65,10 +65,10 @@
 				<h1 id="name" data-text>Seth Morton</h1>
 			</header>
 			<div class="bio" data-text><Bio /></div>
- 			<nav aria-label="Personal writing" data-text>
- 				<a href="/philosophy"><span class="pen-link">Philosophy &amp; mission</span></a>
- 				<a href="/insights"><span class="pen-link">Insights</span></a>
- 			</nav>
+			<nav aria-label="Personal writing" data-text>
+				<a href="/philosophy"><span class="pen-link">Philosophy &amp; mission</span></a>
+				<a href="/insights"><span class="pen-link">Insights</span></a>
+			</nav>
 			<footer data-text aria-label="Social links">
 				{#each socialLinks as link}
 					<a
@@ -179,7 +179,7 @@
 	.content {
 		position: relative;
 		height: 100%;
- 		max-width: max(928px, 160svh);
+		max-width: max(928px, 160svh);
 		margin: 0 auto;
 		container-type: inline-size;
 	}
@@ -270,18 +270,18 @@
 			'opsz' 16;
 		transition: text-decoration-color 180ms ease-out;
 	}
- 	.bio :global(a:is(:hover, :focus-visible, :active)),
- 	a:is(:hover, :focus-visible, :active) .pen-link {
+	.bio :global(a:is(:hover, :focus-visible, :active)),
+	a:is(:hover, :focus-visible, :active) .pen-link {
 		text-decoration-color: var(--blue);
 	}
- 	nav,
- 	footer {
- 		display: flex;
- 		flex-wrap: wrap;
- 		align-items: center;
- 		column-gap: 1.5em;
- 		width: fit-content;
- 	}
+	nav,
+	footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: 1.5em;
+		width: fit-content;
+	}
 	nav {
 		margin-top: 0.85em;
 		font: 400 clamp(16px, 1.3cqw, 48px) / 1.5 var(--font-body);
@@ -480,8 +480,7 @@
 			min-height: 800px;
 		}
 	}
-	@media (min-width: 761px) and (max-width: 1240px),
-		(min-width: 761px) and (max-height: 780px) {
+	@media (min-width: 761px) and (max-width: 1240px), (min-width: 761px) and (max-height: 780px) {
 		.bio {
 			font-size: 14px;
 			line-height: 1.45;
@@ -490,38 +489,39 @@
 			margin-top: 0.7em;
 		}
 	}
- 	@media (min-width: 761px) and (max-width: 980px),
- 		(min-width: 761px) and (max-height: 690px) {
- 		.intro,
- 		.writing {
- 			top: 5%;
- 			width: 36%;
- 		}
- 		.writing {
- 			left: 59%;
- 			bottom: 5%;
- 		}
- 		header {
- 			margin-bottom: 16px;
- 		}
- 		h1 {
- 			font-size: clamp(36px, 4.7cqw, 48px);
- 		}
- 		li {
- 			--title: 17px;
- 		}
- 		.essay-description {
- 			margin-top: 0.35em;
- 			line-height: 1.35;
- 		}
- 	}
+	@media (min-width: 761px) and (max-width: 980px), (min-width: 761px) and (max-height: 690px) {
+		.intro,
+		.writing {
+			top: 5%;
+			width: 36%;
+		}
+		.writing {
+			left: 59%;
+			bottom: 5%;
+		}
+		header {
+			margin-bottom: 16px;
+		}
+		h1 {
+			font-size: clamp(36px, 4.7cqw, 48px);
+		}
+		li {
+			--title: 17px;
+		}
+		.essay-description {
+			margin-top: 0.35em;
+			line-height: 1.35;
+		}
+	}
 	@media (pointer: coarse) and (min-width: 761px) {
 		.writing-heading a {
 			margin-block: -12px;
 		}
 	}
 	@media (max-width: 760px), (pointer: coarse) {
-		nav a, footer a, .writing-heading a {
+		nav a,
+		footer a,
+		.writing-heading a {
 			min-height: 44px;
 		}
 		.social-icon {
@@ -537,169 +537,6 @@
 		.portrait img,
 		.portrait svg {
 			transition: none;
-		}
-	}
-	@media (max-width: 760px) {
-		.home {
-			display: grid;
-			grid-template-areas: 'intro' 'list';
-			grid-template-columns: minmax(0, 600px);
-			justify-content: center;
-			align-content: start;
-			height: auto;
-			min-height: 100svh;
-			padding-bottom: 14rem; /* the grass, and its words */
-		}
-		.content {
-			display: contents;
-		}
-		.ink {
-			grid-area: intro;
-			position: relative;
-			align-self: start;
-			height: auto;
-			aspect-ratio: 390 / 282;
-		}
-		.intro,
-		.writing {
-			position: relative;
-			inset: auto;
-			width: 100%;
-			padding-inline: var(--gutter);
-		}
-		.intro {
-			grid-area: intro;
-			display: flex;
-			flex-direction: column;
-		}
-		header {
-			order: -2;
-			position: relative;
-			align-items: flex-start;
-			margin: 0;
-			min-height: min(72vw, 432px);
-			padding-top: min(7.5vw, 45px);
-			font-size: min(13.7vw, 82px);
-		}
-		h1 {
-			width: min-content;
-			white-space: normal;
-			font: 450 1em / 0.99 var(--font-body);
-			letter-spacing: -0.055em;
-		}
-		.portrait {
-			position: absolute;
-			right: 0.16em;
-			top: 0.68em;
-			width: 0.82em;
-			height: 0.82em;
-			margin: 0;
-		}
-		nav {
-			order: -1;
-			margin: 0 0 1.1rem;
-			max-width: calc(100% - 44px);
-			font-size: clamp(1rem, 4.7vw, 1.25rem);
-			column-gap: clamp(0.75rem, 4vw, 1.4em);
-		}
-		.bio {
-			font-size: var(--text-body);
-			line-height: 1.62;
-			text-wrap: pretty;
-		}
-		footer {
-			margin: 0.75rem 0 0 -12px;
-			column-gap: 0.25rem;
-		}
-		.social-icon svg {
-			width: 20px;
-			height: 20px;
-		}
-		.writing {
-			grid-area: list;
-			margin-top: 2.5rem;
-			--branch-width: clamp(80px, 24vw, 136px);
-		}
-		.branches {
-			display: block;
-			position: absolute;
-			inset: 0 auto 0 0;
-			width: var(--branch-width);
-			height: 100%;
-			pointer-events: none;
-			mix-blend-mode: var(--ink-blend);
-			mask-image: linear-gradient(transparent 40px, black 4.5rem, black 88%, transparent);
-		}
-		.writing-heading {
-			align-items: center;
-			margin-bottom: 1.4rem;
-			gap: 0.5rem;
-		}
-		h2 {
-			font-size: clamp(1.1rem, 5.4vw, 1.55rem);
-			letter-spacing: -0.03em;
-			color: var(--ink);
-		}
-		.writing-heading a {
-			font-size: 0.875rem;
-		}
-		ul {
-			gap: 1.85rem;
-			padding-left: calc(var(--branch-width) - var(--gutter));
-		}
-		li {
-			--title: clamp(1.25rem, 5.6vw, 1.5rem);
-		}
-		.essay-title {
-			text-wrap: balance;
-		}
-		.essay-description {
-			margin-top: 0.45em;
-			font-size: 0.9375rem;
-			line-height: 1.4;
-			text-wrap: pretty;
-		}
-		.more {
-			order: 0;
-			max-width: none;
-			margin: 3rem 0 0;
-			font-size: 1rem;
-		}
-		.more-name {
-			display: none;
-		}
-		.more-label {
-			position: static;
-			width: auto;
-			height: auto;
-			clip-path: none;
-			font-size: clamp(1.1rem, 5.4vw, 1.55rem);
-			font-style: italic;
-			letter-spacing: -0.03em;
-		}
-		.plates {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 1.5rem 1.25rem;
-			margin-top: 1.25rem;
-		}
-		.plates a {
-			width: auto;
-		}
-		.plates img {
-			width: 64px;
-			object-position: left center;
-			opacity: 1;
-		}
-		.plate-title {
-			position: static;
-			display: block;
-			width: auto;
-			height: auto;
-			clip-path: none;
-			margin-top: 0.5rem;
-			line-height: 1.3;
-			text-wrap: balance;
 		}
 	}
 </style>

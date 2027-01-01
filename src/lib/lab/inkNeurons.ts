@@ -1,23 +1,12 @@
-// The living cell on the homepage: Cajal's pyramidal cell, laid out so its soma and five axon
-// dots land on the live page (fit.ts) and drawn by inkGl.ts on canvases that outlive the page
-// (surface.ts). Signals are fronts of darker, thicker ink travelling along the fibres by their
-// distance from the soma (no light, no blur), shaped like a calcium transient: a fast rise,
-// then a slow fade. Paths you use thicken over visits, and the thickness persists, so the
-// drawing remembers.
-// A slow current sways the outer fibres (held still at the soma and the essay dots) and the
-// pointer stirs a ripple through them. All of it rests while the art is off screen or the tab
-// hidden, and under prefers-reduced-motion.
-// Loading the page is the cell growing (grow.ts): it sends out its branches, and each essay's
-// dot opens once its branch has got there. Between day and night a seed goes from the one
-// drawing to where the other has its soma (flight.ts), and that grows out of it. Following an
-// essay takes its branch along (nerve.ts). It fires on its own every few seconds, each essay's
-// branch sprouts spines as it is read (and keeps them), and the paper (set site-wide in
-// +layout.svelte) warms and cools with the time of day.
+// Cajal's cell on the homepage: real ink by day (inkPlate.ts), a vector tree at night.
 
-import { ALL, GROWN, RIPPLE, waveStrength, type Births, type Moment, type Wave } from './inkGl';
+import { GROWN, RIPPLE, SWELL, type Births, type Moment } from './inkGl';
+import { ALL, waveStrength, type Wave } from './inkSignal';
+import { buildRealPlateDesktop, buildRealPlatePhone, loadRealPlate, PLUCKS } from './inkPlate';
 import { growth, sincePaint, stripBirths, untilLanded } from './grow';
 import { isNight, onLight, onTurn } from './daylight';
 import { fitDrawing, fitStrip, somaOf, textBoxes, twigOf, type Fit } from './fit';
+import { pluckedBy } from './pluck';
 import { windSeed } from './flight';
 import {
 	recall,
@@ -30,26 +19,22 @@ import {
 } from './living';
 import { cellReady, noMargin, prepare, type Cell } from './nerve';
 import { thePlate, theSurface, type Plate } from './surface';
-import './ink.css'; // what shows before the ink, and how the page arrives
+import './ink.css';
 
 const V_SIGNAL = 0.9; // plate px per ms: an essay's signal reaches the soma in under a second
 const V_IDLE = 0.45;
 const V_RINGS = 0.18; // slow enough that the soma's contour rings darken one after another
-const FRAME_MS = 40; // the slow current steps at ~24 fps, like drawn animation on twos
-const QUIET = 7000; // ms before the cell first fires on its own
+const V_BLOOM = 0.4; // ...and by day gold opens through it in one breath
+const CELL = 110; // plate px from its middle at which a signal hands over to the cell body
+const FRAME_MS = 33; // the slow current steps at 30 fps: every other frame of a 60 Hz screen
+const QUIET = [1600, 7000]; // ms before the cell first fires on its own, by day and at night
+const LAG = 1800; // ms by which the crown's breeze follows the clock of the grass below it
 const SETTLE = 3500; // ms over which the current picks up in a still drawing
 const SOAK = 500; // ms over which a learned path thickens
 const STRIP = 0.6; // css px per plate px of a phone's branches beside its list
-const UNSEEN = -GROWN; // the age of a drawing that is still to grow
+const UNSEEN = -GROWN;
 
-/**
- * Mounts the art in `figure`, behind `home`; on phones its branches go in `branches`, beside
- * the list. Essays are `[data-essay]` in order, each with a `[data-title]` the axon dot sits
- * beside (level with its first line); `[data-intro]` is the bio block; `[data-text]` blocks are
- * kept clear of ink; `related[i]` lists the essays a signal from essay i travels on to. If
- * `home` has the class `arriving` the cell grows in, and an essay gets the class `here` when
- * its branch reaches it; the class goes once all of them have.
- */
+/** Mounts the figure and phone strip; `related[i]` routes the signal from essay i. */
 export function mountInk({
 	home,
 	figure,
@@ -66,15 +51,14 @@ export function mountInk({
 	let reduce = motionQuery.matches;
 	const essays = [...home.querySelectorAll<HTMLElement>('[data-essay]')];
 	const main = theSurface('figure');
-	/** Made on phones alone. */
 	const strip = () => theSurface('strip');
 	let plate: Plate | undefined;
 	let spines: Spine[][] = [],
 		born: number[][] = [],
 		sprouting = 0; // until when a spine may be growing
-	// The current moves by its own clock, which stands still while the drawing does, so it
-	// never jumps.
-	let tide = 0;
+	// The current's clock stands still while the drawing does, so it never jumps.
+	let tide = 0,
+		sync = 0; // what to add to it for the clock the grass moves by
 	// The arrival: `waiting` until the cell grows (since `growFrom`, 0: it does not), and the
 	// same for the strip, which waits to be scrolled to.
 	let waiting = home.classList.contains('arriving') && !reduce && !document.hidden && main.alive,
@@ -97,6 +81,7 @@ export function mountInk({
 	let withdraw: (() => void) | undefined; // takes the cell back from nerve.ts
 	if (!waiting) home.classList.remove('arriving');
 	const pointer = { x: 0, y: 0, t: -Infinity };
+	const plucks = pluckedBy(PLUCKS);
 	const visiblePlates = new Set<Element>();
 	let phone = phoneQuery.matches;
 	let size = '',
@@ -135,10 +120,9 @@ export function mountInk({
 	const current = () => {
 		const u = reduce ? 0 : Math.min(1, tide / SETTLE);
 		const stir = Math.exp(-(tide - pointer.t) / RIPPLE.fade);
-		return { gain: u * u * (3 - 2 * u), t: tide, x: pointer.x, y: pointer.y, stir };
+		return { gain: u * u * (3 - 2 * u), t: tide + sync, x: pointer.x, y: pointer.y, stir };
 	};
 
-	/** Draws the cell as it is at this moment. */
 	const draw = (now = performance.now(), showFigure = true) => {
 		if (!laid) return;
 		const { sheet, laid: at } = main;
@@ -146,8 +130,9 @@ export function mountInk({
 			const { meta } = plate!;
 			main.ink('spines', spineInk(meta, spines, born, learned, at!.xy, sheet.k, now, reduce));
 		}
-		waves = waves.filter((wv) => waveStrength(wv, now) > 0);
+		waves = waves.filter((wv) => waveStrength(wv, now, !sheet.night) > 0);
 		const moment: Moment = {
+			plucks: plucks.at(now),
 			age: waiting || aloft ? UNSEEN : growFrom ? now - growFrom : GROWN,
 			current: current(),
 			waves,
@@ -200,6 +185,11 @@ export function mountInk({
 			beside && strip().lay(plate, beside, [], false, (xy) => stripBirths(meta.fibres, xy))
 		]);
 		if (dead || !placed[0] || (phone && !placed[1])) return; // a newer layout is on its way
+		main.realPlateMesh(
+			night
+				? undefined
+				: () => (phone ? buildRealPlatePhone(figure) : buildRealPlateDesktop(home, figure, essays))
+		);
 		main.sheet.feather = phone ? 48 : 0;
 		main.sheet.dots = !phone;
 		laid = true;
@@ -217,7 +207,6 @@ export function mountInk({
 		if (!reduce && !matchMedia(noMargin).matches) ahead = window.setTimeout(prepare, 900);
 	};
 
-	/** The whole cell is drawn: nothing is growing any more. */
 	const settle = () => {
 		growFrom = 0;
 		births = undefined;
@@ -233,6 +222,7 @@ export function mountInk({
 		turned = false;
 		clearTimeout(idle);
 		idle = 0;
+		if (hovered >= 0 && !reduce && laid && visible() && away < 0) fire(hovered);
 		resume();
 	};
 	const settleStrip = () => {
@@ -243,7 +233,6 @@ export function mountInk({
 		if (laid) ready();
 		draw();
 	};
-	/** Everything is simply there. */
 	const finish = () => {
 		if (!waiting && !growFrom && !aloft) return;
 		const turning = aloft;
@@ -281,33 +270,31 @@ export function mountInk({
 	const land = () => {
 		seed.plant();
 		aloft = false;
+		if (!isNight()) [tide, pointer.t] = [0, -Infinity]; // the new cell takes up the wind from rest
 		growFrom = performance.now();
 		sprouting = growFrom + 5 * SPROUT_MS;
 		sprout();
 		if (phone) watchStrip();
 		wake();
 	};
-	/** Lets every blossom open. */
 	const open = () => {
 		if (!shut) return;
 		shut = false;
 		for (const li of essays) li.classList.remove('away');
 	};
-	/** A place on the drawing, on the page. */
 	const onPage = ([x, y]: number[]): [number, number] => {
 		const at = figure.getBoundingClientRect(),
 			page = home.getBoundingClientRect();
 		return [at.left - page.left + x, at.top - page.top + y];
 	};
+	const somaOnPage = () => onPage(main.activeRealPlate?.soma ?? somaOf(fitted));
 	const endTurn = () => {
 		seed.stop();
 		finish();
 	};
 
-	/** Whether the art can be seen: on screen and in a visible tab. */
 	const visible = () => visiblePlates.size > 0 && !document.hidden;
 
-	/** Starts the frame loop if idle; it stops itself once nothing is moving. */
 	const wake = () => {
 		if (raf || reduce) return;
 		clearTimeout(calm);
@@ -327,15 +314,18 @@ export function mountInk({
 	/** Picks the canvas work back up: spontaneous firing and the current. */
 	const resume = () => {
 		if (reduce || !visible() || !laid) return;
-		if (!idle) idle = window.setTimeout(tick, QUIET);
+		if (!tide) sync = performance.now() - LAG;
+		if (!idle) idle = window.setTimeout(tick, QUIET[+isNight()]);
 		wake();
 	};
 
-	// Spontaneous activity: the cell fires every 5–9 s, scheduled off the frame loop.
+	// Spontaneous activity: every 5–9 s at night, 7–11 s by day, scheduled off the frame loop.
 	function tick() {
-		idle = window.setTimeout(tick, 5000 + Math.random() * 4000);
+		const night = isNight();
+		idle = window.setTimeout(tick, (night ? 5000 : 7000) + Math.random() * 4000);
 		if (growFrom || stripFrom || aloft || away >= 0) return;
-		spark(0.6, V_IDLE);
+		if (!night && (hovered >= 0 || waves.length)) return; // never over an essay's own signal
+		spark(night ? 0.6 : 0.5, V_IDLE);
 		wake();
 	}
 	const spark = (strength: number, v: number) => {
@@ -347,7 +337,9 @@ export function mountInk({
 	const fire = (i: number) => {
 		cancel();
 		const now = performance.now();
-		const { termD } = plate!.meta;
+		const real = main.activeRealPlate,
+			termD = real?.termD ?? plate!.meta.termD;
+		if (real) for (const wv of waves) wv.fadeAt ??= now; // its own firing gives way
 		lit[i] = 1;
 		strengthen(i, 0.05);
 		waves.push({
@@ -360,37 +352,40 @@ export function mountInk({
 			hover: true
 		});
 		timers.push(
-			window.setTimeout(() => {
-				const t0 = performance.now();
-				waves.push({
-					mask: ALL,
-					t0,
-					v: V_RINGS,
-					inward: false,
-					D: 110,
-					strength: 0.9,
-					hover: true
-				});
-				for (const r of related[i]) {
+			window.setTimeout(
+				() => {
+					const t0 = performance.now();
 					waves.push({
-						mask: 1 << r,
+						mask: ALL,
 						t0,
-						v: V_SIGNAL,
+						v: real ? V_BLOOM : V_RINGS,
 						inward: false,
-						D: termD[r],
-						strength: 0.55 + 0.45 * learned[r],
+						D: real ? 150 : 110,
+						strength: real ? 1 : 0.9,
 						hover: true
 					});
-					timers.push(window.setTimeout(() => (lit[r] = 1), termD[r] / V_SIGNAL));
-					strengthen(r, 0.02);
-				}
-				wake();
-			}, termD[i] / V_SIGNAL)
+					for (const r of related[i]) {
+						waves.push({
+							mask: 1 << r,
+							t0,
+							v: V_SIGNAL,
+							inward: false,
+							D: termD[r],
+							strength: 0.55 + 0.45 * learned[r],
+							hover: true
+						});
+						timers.push(window.setTimeout(() => (lit[r] = 1), termD[r] / V_SIGNAL));
+						strengthen(r, 0.02);
+					}
+					wake();
+				},
+				(termD[i] - (real ? CELL : 0)) / V_SIGNAL
+			)
 		);
 		wake();
 	};
 
-	/** Leaving an essay fades its signal out at once rather than letting it play on. */
+	/** Release the held signal and cancel any waves it hasn't started. */
 	const cancel = () => {
 		for (const id of timers) clearTimeout(id);
 		timers = [];
@@ -411,8 +406,9 @@ export function mountInk({
 		});
 		if (growFrom) {
 			const ms = now - growFrom;
-			if (!phone) reached(births!, ms);
-			if (ms > births!.end) return settle();
+			const real = main.activeRealPlate;
+			if (!phone) reached(births!, ms, real?.arrivals);
+			if (ms > Math.max(births!.end, real ? real.lastBirth + SWELL : 0)) return settle();
 		} else if (away < 0) tide += dt;
 		if (stripFrom) {
 			const grown = strip().laid!.births!;
@@ -423,7 +419,8 @@ export function mountInk({
 		// While a branch is away the rest of the cell keeps still.
 		const run = visible() && laid && away < 0;
 		const growing = growFrom > 0 || stripFrom > 0;
-		const busy = run && (growing || waves.length > 0 || tide - pointer.t < 3 * RIPPLE.fade);
+		const stirred = plucks.any || tide - pointer.t < 3 * RIPPLE.fade;
+		const busy = run && (growing || waves.length > 0 || stirred);
 		if (run && (busy || now - drawn >= FRAME_MS - 8)) {
 			drawn = now;
 			draw(now, visiblePlates.has(figure));
@@ -436,9 +433,9 @@ export function mountInk({
 	}
 
 	/** Opens the dot of each essay whose branch has got to it. */
-	const reached = (b: Births, ms: number) =>
+	const reached = (b: Births, ms: number, arrivals?: number[]) =>
 		essays.forEach((li, i) => {
-			if (ms <= b.dots[plate!.meta.term.indexOf(i)] + 60) return;
+			if (ms <= (arrivals?.[i] ?? b.dots[plate!.meta.term.indexOf(i)]) + 60) return;
 			li.classList.add('here');
 			if (shut) li.classList.remove('away');
 		});
@@ -474,13 +471,12 @@ export function mountInk({
 		}
 	};
 
-	// The pointer stirs the swaying fibres.
 	const stir = (e: PointerEvent) => {
 		if (reduce) return;
 		const r = figure.getBoundingClientRect();
-		pointer.x = e.clientX - r.left;
-		pointer.y = e.clientY - r.top;
-		pointer.t = tide;
+		const [x, y] = [e.clientX - r.left, e.clientY - r.top];
+		if (!main.activeRealPlate) Object.assign(pointer, { x, y, t: tide });
+		else if (!plucks.move(x, y)) return;
 		wake();
 	};
 	const off = new AbortController(),
@@ -508,7 +504,6 @@ export function mountInk({
 		{ rootMargin: '0px 0px -30% 0px' }
 	);
 	stripSeen.observe(branches);
-	/** Asks again whether it is on screen, now that something waits for that. */
 	const watchStrip = () => {
 		stripSeen.unobserve(branches);
 		stripSeen.observe(branches);
@@ -516,6 +511,7 @@ export function mountInk({
 	// Reduced motion switched on: everything stops, whole and at rest; off: it comes alive again.
 	const onMotion = () => {
 		reduce = motionQuery.matches;
+		plucks.clear();
 		cancel();
 		waves = [];
 		suspend();
@@ -541,26 +537,30 @@ export function mountInk({
 		async leave() {
 			finish();
 			if (reduce || !laid || !main.alive || away >= 0 || !visiblePlates.has(figure)) return;
-			await seed.leave(onPage((shown ? twigOf : somaOf)(fitted)), shown ? -1 : 1);
+			await seed.leave(shown ? onPage(twigOf(fitted)) : somaOnPage(), shown ? -1 : 1);
 		},
 		cross() {
 			if (!aloft) return seed.stop();
-			seed.sail(onPage(somaOf(fitted))).then((landed) => landed && land());
+			seed.sail(somaOnPage()).then((landed) => landed && land());
 		},
 		end: endTurn
 	});
 
 	main.put(figure);
-	// The dots are placed beside the titles, so the words must be in their own font first.
-	Promise.all([thePlate(), document.fonts.ready]).then(
-		([p]) => {
-			if (dead) return;
+	thePlate().then(
+		(p) => {
 			plate = p;
 			layout();
 		},
-		// No plate is coming: the page is complete without it.
 		() => home.classList.remove('arriving')
 	);
+	loadRealPlate().then((images) => {
+		if (dead || !images) return;
+		main.realPlateTextures(images.ink, images.meta);
+		if (!shown && laid) layout();
+		draw();
+		wake();
+	});
 
 	return {
 		hover(i: number, on: boolean) {

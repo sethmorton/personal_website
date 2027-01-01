@@ -19,6 +19,7 @@ import {
 } from './inkGl';
 import { isNight } from './daylight';
 import type { Fit } from './fit';
+import type { RealPlate } from './inkPlate';
 import type { PlateFailed, PlateMeta, PlateRequest, PlateWarped } from './plate.worker';
 // Content-hashed asset URL, so the ~320 KB trace is cached immutably.
 import traceUrl from './trace.json?url';
@@ -73,6 +74,7 @@ export const rgb = (css: string) => {
 /** The tree's inks after dark, from the paper up: moonlit where the cell is darkest by day. */
 const NIGHT = ['#0c1a2c', '#1f4b66', '#4b93b5', '#a5d0dc', '#f4f8f1'];
 const GOLD = [0.94, 0.72, 0.33];
+const LEAF = [0.84, 0.6, 0.18]; // ...and by day: --gold's hue, as bright as leaf on paper
 const nightInks = (steps: number) =>
 	Array.from({ length: steps }, (_, i) => {
 		const f = (i / (steps - 1)) * (NIGHT.length - 1),
@@ -87,7 +89,7 @@ function inksNow(pal: number[][]) {
 		night = isNight();
 	return {
 		night,
-		gold: GOLD,
+		gold: night ? GOLD : LEAF,
 		pal: night ? nightInks(pal.length) : pal,
 		paper: rgb(css.backgroundColor)
 	};
@@ -125,6 +127,8 @@ export class Surface {
 	private still: HTMLCanvasElement | undefined;
 	private host: HTMLElement | undefined;
 	private plate: Plate | undefined;
+	private realPlate: RealPlate | undefined;
+	private moment = STILL;
 	private boxes: number[][] = [];
 	private stale = true; // the still drawing is of another layout
 	private layout = '';
@@ -139,7 +143,7 @@ export class Surface {
 				this.lost = type === 'webglcontextlost';
 				this.stale = true;
 				this.put();
-				this.draw(STILL);
+				this.draw(this.moment);
 			});
 	}
 	/** Whether it can move. */
@@ -197,7 +201,24 @@ export class Surface {
 		this.renderer?.ink(name, ink);
 	}
 
+	realPlateTextures(ink: HTMLImageElement, meta: HTMLImageElement) {
+		this.renderer?.realPlateTextures(ink, meta);
+	}
+
+	realPlateMesh(build?: () => RealPlate) {
+		if (!this.renderer) return;
+		const plate = (this.realPlate = build?.());
+		this.sheet.realPlate = plate;
+		this.renderer.realPlateMesh(plate?.mesh ?? null, plate?.dMax ?? 0);
+		if (plate) this.renderer.ink('approach', plate.approaches);
+	}
+
+	get activeRealPlate() {
+		return this.alive && this.renderer!.hasRealPlate ? this.realPlate : undefined;
+	}
+
 	draw(moment: Moment) {
+		this.moment = moment;
 		if (this.alive) this.renderer!.draw(this.sheet, moment);
 		else if (this.stale && this.still && this.plate && this.laid) {
 			this.stale = false;

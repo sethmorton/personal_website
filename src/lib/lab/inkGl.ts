@@ -1,35 +1,23 @@
-// Draws the homepage ink (WebGL 2): every curve piece and bead is one instance, and the growing
-// tips, the current that sways the outer fibres, the signal fronts and the learned thickness
-// are worked out per vertex. One renderer draws the cell, one a phone's branches beside its
-// list (surface.ts), and one a branch between two pages (nerve.ts).
+// Draws the homepage ink (WebGL 2): a textured plate or instanced curves and beads, with
+// growth, sway and signals. Also draws the phone's branch strip and the travelling nerve.
 
 import { isNight } from './daylight';
 import { terminals, type Flat } from './ink';
+import {
+	COBALT,
+	DAY_BEAT,
+	DAY_INK,
+	drainFront,
+	NIGHT_BEAT,
+	SIGNALS,
+	WAVES,
+	waveStrength,
+	type Wave
+} from './inkSignal';
+import { PLATE_VERTEX, PLATE_FRAGMENT, SOAK, realPlateGpu } from './inkPlate';
 
-/** A signal front; distances are plate px along the fibres, `inward` runs from D back to the soma. */
-export type Wave = {
-	/** Fibre groups it runs through, one bit each: essays 0..4, 5 the other fibres. */
-	mask: number;
-	t0: number;
-	v: number;
-	inward: boolean;
-	D: number;
-	strength: number;
-	hover: boolean;
-	fadeAt?: number;
-};
-export const ALL = 63;
 /** In no group: neither signals, learned thickness nor leaving out a branch touch it. */
 export const APART = 64;
-// Calcium-transient shape (GCaMP6f rises in ~50 ms and decays over a few hundred ms).
-const RISE = 60;
-const TAIL = 420;
-/** The wave's strength at `now`, or 0 once it has died out or run its length. */
-export const waveStrength = (wv: Wave, now: number) =>
-	wv.v * (now - wv.t0 - 4 * TAIL) > wv.D
-		? 0
-		: wv.strength * (wv.fadeAt === undefined ? 1 : Math.max(0, 1 - (now - wv.fadeAt) / 180));
-
 /** The canvas and the drawing on it. */
 export type Sheet = {
 	w: number;
@@ -51,6 +39,7 @@ export type Sheet = {
 	/** Light ink on dark paper: signals, new growth and the soma glow `gold`. */
 	night: boolean;
 	gold: number[];
+	realPlate?: { dMax: number; k: number; soma: [number, number] };
 };
 /** The slow current: how strong, its own clock (ms), and the pointer's ripple in it. */
 export type Current = { gain: number; t: number; x: number; y: number; stir: number };
@@ -64,6 +53,8 @@ export type Moment = {
 	gone: number;
 	/** How much of the fibres' and beads' width is left. */
 	full: number;
+	/** The pointer's plucks at the plate: x, y and the drag there, css px. */
+	plucks?: number[];
 	/** The margin nerve's line: its width, two colours and how far it has turned to them. */
 	line?: { width: number; pale: number[]; ink: number[]; tint: number };
 };
@@ -79,7 +70,6 @@ const WANDER = 5; // plate px a tip strays from its path before it settles
 const COOL = 420; // ms in which new growth stops glowing at night
 const SPAN = 120; // ms by which one curve piece's ends may differ
 
-const WAVES = 12;
 const STEPS = 6; // straight steps per curve piece (even: one ends at its middle)
 /** Pointer ripple, css px and ms: rings of `amp` push out at `speed` within `reach`, dying over `fade`. */
 export const RIPPLE = { amp: 3, reach: 120, wave: 14, speed: 0.08, fade: 1200 };
@@ -118,14 +108,14 @@ uniform vec2 uSize, uAt;
 uniform float uDpr;
 uniform vec3 uPaper;
 `;
-const VERTEX = `${FRAME}
+const VERTEX = `${FRAME}${COBALT}${SIGNALS}
 uniform float uK, uGain, uRing, uAge, uFull, uBoost[6];
 uniform vec2 uBreeze;
 uniform vec3 uPhase, uStir, uPal[17], uGold;
 uniform bool uNight;
-uniform int uHide, uWaves, uMask[${WAVES}];
-uniform vec4 uWave[${WAVES}];
+uniform int uHide;
 out vec3 vColor;
+${DAY_INK}
 vec4 place(vec2 q) { return vec4(q.x / uSize.x * 2. - 1., 1. - q.y / uSize.y * 2., 0., 1.); }
 // Where a point is: a tip strays before it settles, then the current has it.
 vec2 stray(vec2 p, float birth) {
@@ -145,17 +135,6 @@ vec2 sway(vec2 p, float w) {
 	o += r / l * ${f(RIPPLE.amp)} * uStir.z * exp(-l * l / ${f(RIPPLE.reach ** 2)}) * sin(l / ${f(RIPPLE.wave)} - uRing);
 	return p + w * uGain * o;
 }
-// How strongly the signal fronts lift the ink at distance d.
-float lift(float d, int mask) {
-	float q = 0.;
-	for (int i = 0; i < uWaves; i++) {
-		vec4 w = uWave[i]; // front, speed, strength, D (negative: outward)
-		if ((uMask[i] & mask) == 0 || (w.w < 0. && d > -w.w)) continue;
-		float phi = (w.x - (w.w > 0. ? w.w - d : d)) / w.y;
-		if (phi > 0.) q = max(q, w.z * (1. - exp(-phi / ${f(RISE)})) * exp(-phi / ${f(TAIL)}));
-	}
-	return q < .04 ? 0. : q;
-}
 vec3 ink(float a) {
 	float x = clamp(a, 0., 1.) * 16.;
 	int i = min(int(x), 15);
@@ -163,7 +142,7 @@ vec3 ink(float a) {
 }
 // At night what is lifted, what is new and the soma turn gold.
 vec3 glow(vec3 c, float q, float birth, float d) {
-	if (!uNight) return c;
+	if (!uNight) return mix(c, COBALT, .45 * q);
 	float young = exp(-max(uAge - birth, 0.) / ${f(COOL)}), heart = .8 * clamp((90. - d) / 50., 0., 1.);
 	return mix(c, uGold, max(max(min(q * 1.3, 1.), young), heart));
 }
@@ -179,7 +158,6 @@ float feather() {
 	return clamp(min(y, uSize.y - y) / uFeather, 0., 1.);
 }
 `;
-
 /**
  * A curve piece: from the midpoint before its point to the midpoint after it, so a stroke is
  * one smooth ribbon, with round caps where it ends and at a growing tip. Sub-pixel strands keep
@@ -187,7 +165,8 @@ float feather() {
  * inked where their ink is 1.
  */
 const PIECE_V = `${VERTEX}
-uniform bool uLine;
+uniform bool uLine, uFixed;
+vec2 bend(vec2 p, float birth, float weight) { return uFixed ? p : sway(stray(p, birth), weight); }
 uniform float uWidth, uTint;
 uniform vec3 uPale, uInked;
 layout(location=0) in vec4 aA; // points before and at
@@ -211,7 +190,7 @@ void main() {
 	// The piece a tip is on is drawn only as far as the tip, from the end it came from.
 	float done = to > uAge ? (uAge - from) / (to - from) : 1.;
 	t = e0 <= e1 ? t * done : 1. - (1. - t) * done;
-	vec2 p0 = sway(stray(aA.xy, aE.x), aD.x), p1 = sway(stray(aA.zw, aE.y), aD.y), p2 = sway(stray(aB.xy, aE.z), aD.z);
+	vec2 p0 = bend(aA.xy, aE.x, aD.x), p1 = bend(aA.zw, aE.y, aD.y), p2 = bend(aB.xy, aE.z, aD.z);
 	vec2 a = (p0 + p1) / 2., c = (p1 + p2) / 2.;
 	vec2 p = mix(mix(a, p1, t), mix(p1, c, t), t);
 	vec2 dir = mix(p1 - a, c - p1, t);
@@ -220,12 +199,16 @@ void main() {
 	float g = 1.;
 	for (int i = 0; i < 6; i++) if ((mask >> i & 1) == 1) g = max(g, uBoost[i]);
 	float q = lift(mix(aC.z, aC.w, t), mask);
-	float w = along(aB.z, aF.x, aB.w, t) * uK * g * (1. + 1.2 * q) + .9 * q;
+	float w = along(aB.z, aF.x, aB.w, t) * uK * g;
+	// A pen line swells as the plate it runs on from does, from nothing where they meet.
+	float soak = uFixed ? ${f(SOAK)} * uK * q * min(1., float(gl_InstanceID & 63) / 10.) : 0.;
+	w = uFixed ? w + 2. * soak : w * (1. + 1.2 * q) + .9 * q;
 	float i = min(1., along(aC.x, aF.y, aC.y, t) * (.6 + .4 * g));
 	i += (1. - i) * .85 * q;
 	// At night even the faint ends where two twigs meet must show against the sky.
 	float lw = max(w, uNight ? .95 : .7);
-	vColor = glow(ink(clamp(i * w / lw, uNight ? .5 : 0., 1.)), q, to, mix(aC.z, aC.w, t));
+	vColor = !uNight && uFixed ? ember(q)
+		: glow(ink(clamp(i * w / lw, uNight ? .5 : 0., 1.)), q, to, mix(aC.z, aC.w, t));
 	lw *= uFull * (.22 + .78 * easeOut(clamp((uAge - to) / ${f(SWELL)}, 0., 1.)));
 	if (uLine) {
 		vColor = mix(uPal[16], aC.x > .5 ? uInked : uPale, uTint);
@@ -240,8 +223,8 @@ void main() {
 	gl_Position = place(uAt + p + (dir * cap + vec2(-dir.y, dir.x) * side * pad) / uDpr);
 }`;
 const PIECE_F = `${FRAGMENT}
-uniform bool uClear;
 in vec3 vColor;
+uniform bool uClear;
 in float vHalf;
 in vec2 vAt;
 void main() {
@@ -250,7 +233,6 @@ void main() {
 	c *= feather();
 	color = uClear ? vec4(vColor, 1) * c : vec4(mix(uPaper, vColor, c), 1);
 }`;
-
 const DOT_V = `${VERTEX}
 uniform bool uDots;
 layout(location=0) in vec4 aA; // centre, radius, ink
@@ -264,8 +246,9 @@ void main() {
 	if (mask == uHide || aC >= uAge || (essay && !uDots)) { gl_Position = NOWHERE; return; }
 	float q = lift(aB.x, mask);
 	float bud = clamp((uAge - aC) / (essay ? ${f(BLOOM)} : ${f(BUD)}), 0., 1.);
-	vR = aA.z * uK * uFull * (1. + .5 * q) * easeOut(bud) * uDpr;
-	vColor = essay && uNight ? uGold : glow(ink(aA.w + (1. - aA.w) * q), q, aC, aB.x);
+	vR = aA.z * uK * uFull * (1. + (essay && !uNight ? .2 : .5) * q) * easeOut(bud) * uDpr;
+	vColor = essay ? (uNight ? uGold : ember(q))
+		: glow(ink(aA.w + (1. - aA.w) * q), q, aC, aB.x);
 	vAt = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.) * (vR + 1.);
 	vec2 p = essay ? aA.xy : sway(stray(aA.xy, aC), aB.y);
 	gl_Position = place(uAt + p + vAt / uDpr);
@@ -281,7 +264,6 @@ void main() {
 	if (c <= 0.) discard;
 	color = vec4(vColor, 1) * c * feather();
 }`;
-
 /** A soft halo of bare paper under a line of text: five growing boxes at low alpha. */
 const HALO_V = `${FRAME}
 layout(location=0) in vec4 aA; // x, y, w, h
@@ -305,7 +287,6 @@ void main() {
 	}
 	color = vec4(uPaper, 1) * (1. - clear);
 }`;
-
 /** The floats of each attribute of an instance. */
 const PIECE = [4, 4, 4, 4, 3, 2];
 const DOT = [4, 4, 1];
@@ -397,7 +378,8 @@ export function inkPoints(m: Flat) {
 }
 export type InkPoints = ReturnType<typeof inkPoints>;
 
-const BATCHES = ['plate', 'spines', 'line'] as const;
+type Batch = 'plate' | 'approach' | 'spines' | 'line';
+type Program = { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null };
 
 /**
  * A renderer on `canvas`, or undefined without WebGL 2. It paints on the paper's colour, or
@@ -407,10 +389,11 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 	const gl = canvas.getContext('webgl2', { antialias: false, alpha: clear });
 	if (!gl) return;
 	const held = new Map<string, Float32Array>(); // re-sent if the browser drops the context
-	let programs: Record<'piece' | 'dot' | 'halo', ReturnType<typeof program>>;
+	const plateGpu = realPlateGpu(gl);
+	let meshProgram: Program | null | undefined;
+	let programs: Record<'piece' | 'dot' | 'halo', Program>;
 	let arrays: Map<string, { vao: WebGLVertexArrayObject; buffer: WebGLBuffer; n: number }>;
-
-	function program(vertex: string, fragment: string) {
+	function program(vertex: string, fragment: string): Program {
 		const p = gl!.createProgram()!;
 		for (const [type, source] of [
 			[gl!.VERTEX_SHADER, vertex],
@@ -420,6 +403,7 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 			gl!.shaderSource(s, source);
 			gl!.compileShader(s);
 			gl!.attachShader(p, s);
+			gl!.deleteShader(s);
 		}
 		gl!.linkProgram(p);
 		const at = new Map<string, WebGLUniformLocation | null>();
@@ -431,6 +415,12 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 			}
 		};
 	}
+	const linkMesh = () => {
+		const mesh = program(VERTEX + PLATE_VERTEX, FRAGMENT + SIGNALS + PLATE_FRAGMENT);
+		if (gl.getProgramParameter(mesh.p, gl.LINK_STATUS)) return mesh;
+		gl.deleteProgram(mesh.p);
+		return null;
+	};
 	const setup = () => {
 		programs = {
 			piece: program(PIECE_V, PIECE_F),
@@ -439,6 +429,8 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 		};
 		arrays = new Map();
 		for (const [name, data] of held) send(name, data);
+		if (meshProgram !== undefined) meshProgram = linkMesh();
+		plateGpu.restore(!!meshProgram);
 	};
 	/** Uploads instances under `name`. */
 	const send = (name: string, data: Float32Array) => {
@@ -474,15 +466,23 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 	canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); // asks for it back
 	canvas.addEventListener('webglcontextrestored', setup);
 	setup();
-
 	return {
-		ink(name: (typeof BATCHES)[number], ink: Ink) {
+		get hasRealPlate() {
+			return !!meshProgram && plateGpu.ready;
+		},
+		realPlateTextures(ink: HTMLImageElement, meta: HTMLImageElement) {
+			const lost = gl.isContextLost();
+			if (meshProgram === undefined) meshProgram = lost ? null : linkMesh();
+			if (meshProgram || lost) plateGpu.textures(ink, meta);
+		},
+		realPlateMesh: plateGpu.mesh,
+		ink(name: Batch, ink: Ink) {
 			send(name + ' pieces', ink.pieces);
 			send(name + ' dots', ink.dots);
 		},
 		/** Text boxes [x, y, w, h] to keep clear of ink. */
 		halo: (boxes: number[][]) => send('halo', Float32Array.from(boxes.flat())),
-		draw(s: Sheet, { age, current, waves, now, gone, full, line }: Moment) {
+		draw(s: Sheet, { age, current, waves, now, gone, full, plucks, line }: Moment) {
 			const W = Math.round(s.w * s.dpr),
 				H = Math.round(s.h * s.dpr);
 			if (canvas.width !== W || canvas.height !== H) {
@@ -499,23 +499,25 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 			const front = latest.flatMap((wv) => [
 				wv.v * (now - wv.t0),
 				wv.v,
-				waveStrength(wv, now),
+				waveStrength(wv, now, !s.night),
 				wv.inward ? wv.D : -wv.D
 			]);
 			const pal = Float32Array.from(s.pal.flat(), (v) => v / 255);
 			const phase = ([, period]: number[]) => ((current.t % period) / period) * tau;
-			const begin = (kind: keyof typeof programs) => {
-				const { p, u } = programs[kind];
+			const eddyPhase = EDDIES.map(phase),
+				breezePhase = BREEZE.map(phase);
+			const masks = latest.map((wv) => wv.mask);
+			const off = s.night ? undefined : latest.map((wv) => (wv.hover ? drainFront(wv, now) : -1));
+			const mesh = !clear && !s.night && plateGpu.ready && full > 0 && meshProgram;
+			const real = s.realPlate;
+			const begin = ({ p, u }: Program, ink = true) => {
 				gl.useProgram(p);
 				gl.uniform2f(u('uSize'), s.w, s.h);
 				gl.uniform2f(u('uAt'), s.x, s.y);
 				gl.uniform1f(u('uDpr'), s.dpr);
 				gl.uniform3fv(u('uPaper'), s.paper);
-				return u;
-			};
-			for (const kind of ['piece', 'dot'] as const) {
-				const u = begin(kind);
-				gl.uniform1f(u('uK'), s.k);
+				if (!ink) return u;
+				gl.uniform1f(u('uK'), mesh ? (real?.k ?? s.k) : s.k);
 				gl.uniform1f(u('uAge'), age);
 				gl.uniform1f(u('uFull'), full);
 				gl.uniform3fv(u('uPal'), pal);
@@ -523,20 +525,35 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 				gl.uniform1i(u('uNight'), s.night ? 1 : 0);
 				gl.uniform1fv(u('uBoost'), s.boost);
 				gl.uniform1f(u('uGain'), current.gain);
-				gl.uniform3fv(u('uPhase'), EDDIES.map(phase));
-				gl.uniform2fv(u('uBreeze'), BREEZE.map(phase));
-				gl.uniform3f(u('uStir'), current.x, current.y, current.stir);
+				gl.uniform3fv(u('uPhase'), eddyPhase);
+				gl.uniform2fv(u('uBreeze'), breezePhase);
+				gl.uniform3f(u('uStir'), current.x, current.y, mesh ? 0 : current.stir);
 				gl.uniform1f(u('uRing'), ((RIPPLE.speed * current.t) / RIPPLE.wave) % tau);
+				gl.uniform4fv(u('uBeat'), s.night ? NIGHT_BEAT : DAY_BEAT);
 				gl.uniform1i(u('uWaves'), latest.length);
 				if (latest.length) {
 					gl.uniform4fv(u('uWave'), front);
-					gl.uniform1iv(
-						u('uMask'),
-						latest.map((wv) => wv.mask)
-					);
+					gl.uniform1iv(u('uMask'), masks);
+					if (off) gl.uniform1fv(u('uOff'), off);
 				}
 				gl.uniform1f(u('uFeather'), s.feather);
 				gl.uniform1i(u('uHide'), gone < 0 ? 0 : 1 << gone);
+				return u;
+			};
+			if (mesh) {
+				const u = begin(mesh);
+				gl.uniform1i(u('uInkTex'), 0);
+				gl.uniform1i(u('uMetaTex'), 1);
+				gl.uniform1f(u('uDMax'), real?.dMax ?? plateGpu.dMax);
+				if (real) gl.uniform2fv(u('uSoma'), real.soma);
+				const pulls = plucks ?? [];
+				gl.uniform1i(u('uPlucks'), pulls.length / 4);
+				if (pulls.length) gl.uniform4fv(u('uPluck'), pulls);
+				gl.blendEquation(gl.FUNC_ADD);
+				plateGpu.draw();
+			}
+			for (const kind of ['piece', 'dot'] as const) {
+				const u = begin(programs[kind]);
 				if (kind === 'dot') {
 					gl.uniform1i(u('uDots'), s.dots ? 1 : 0);
 					// Solid beads: the fibres running into them must not show through as stripes.
@@ -552,14 +569,16 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 						gl.uniform3fv(u('uInked'), line.ink);
 					}
 				}
-				for (const batch of BATCHES) {
+				for (const batch of [mesh ? 'approach' : 'plate', 'spines', 'line']) {
 					if (batch === 'line' ? !line || kind === 'dot' : full <= 0) continue;
-					if (kind === 'piece') gl.uniform1i(u('uLine'), batch === 'line' ? 1 : 0);
-					if (kind === 'piece') instances(batch + ' pieces', 2 * (STEPS + 3));
-					else instances(batch + ' dots', 4);
+					if (kind === 'piece') {
+						gl.uniform1i(u('uLine'), batch === 'line' ? 1 : 0);
+						gl.uniform1i(u('uFixed'), batch === 'approach' ? 1 : 0);
+						instances(batch + ' pieces', 2 * (STEPS + 3));
+					} else instances(batch + ' dots', 4);
 				}
 			}
-			begin('halo');
+			begin(programs.halo, false);
 			gl.blendEquation(gl.FUNC_ADD);
 			instances('halo', 4);
 			gl.bindVertexArray(null);
