@@ -10,25 +10,20 @@
 	height: 100%;
 }
 
-/* Phones: the figure is a fixed crop of the plate, so a pre-rendered copy
-   (static/ink/phone-figure.webp) stands in until the canvas covers it.
-   scripts/build-cajal-plate.py regenerates it; rerun it if PHONE_CROP changes. */
+/* Phones: the day cyanotype is pre-rendered by scripts/build-cajal-plate.py.
+   Only the night masthead uses the canvas. */
 @media (max-width: 760px) {
-	.ink {
+	:root:not([data-night]) .ink {
 		background: url('/ink/phone-figure.webp') 0 0 / 100% 100% no-repeat;
 	}
-	.ink[data-painted],
+	:root:not([data-night]) .ink canvas {
+		display: none;
+	}
 	:root[data-night] .ink {
 		background: none;
 	}
 	.ink:not([data-painted]) canvas {
 		opacity: 0;
-	}
-}
-/* ...unless the cell is about to grow there (grow.ts). */
-@media (max-width: 760px) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-	.arriving .ink {
-		background: none;
 	}
 }
 
@@ -153,6 +148,22 @@
 			width: 0.82em;
 			height: 0.82em;
 			margin: 0;
+		}
+		:root:not([data-night]) & {
+			.ink {
+				aspect-ratio: 390 / 326;
+			}
+			header {
+				min-height: min(83.6vw, 502px);
+			}
+			h1 {
+				color: var(--paper);
+				/* Keep the name readable even before the background image decodes. */
+				text-shadow: 0 0 2px var(--blue);
+			}
+			.portrait svg {
+				stroke: var(--paper);
+			}
 		}
 		nav {
 			order: -1;

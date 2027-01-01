@@ -7,7 +7,7 @@ Reads static/teaser/plates/cajal.jpg; writes
   static/ink/cajal-ink.webp        grey ink over the whole W x H plate, white paper
   static/ink/cajal-meta.png        R distance along the fibres, G branch mask, B sway weight
   src/lib/lab/cajalPlate.json      soma, distance scale, crown rim by bearing, the five essay tips
-  static/ink/phone-figure.webp     the PHONE_CROP window in the page's inks
+  static/ink/phone-figure.webp     the mobile day cyanotype on transparent paper
 plus previews in .render-cache/overlap-qa/real-ink-v1/. The plate frame is trace.json's, so
 the two can be swapped. `Fit` and `approach` are the reference for the page's own fit.
 """
@@ -314,21 +314,34 @@ def main():
         print(f'{f}: {(ROOT / f).stat().st_size} bytes {size}')
 
 
-def tint(cov: np.ndarray) -> np.ndarray:
-    """Coverage 0..1 -> the page's ink ramp."""
-    steps = np.linspace(0, 1, len(PAL))
-    return np.stack([np.interp(cov, steps, [p[c] for p in PAL]) for c in range(3)], -1)
-
-
 def phone(d: np.ndarray):
-    """Phone placeholder: the PHONE_CROP window for the 390px-wide figure at 2x, feathered top and bottom."""
-    x0, x1, y0, y1 = trace.PHONE_CROP
-    crop = d[round(y0 * H * F):round(y1 * H * F), round(x0 * W * F):round(x1 * W * F)]
-    w, h = 780, 2 * round((y1 - y0) * H * 390 / ((x1 - x0) * W))
-    fig = tint(np.clip(cv2.resize(crop, (w, h), interpolation=cv2.INTER_AREA) * 1.35, 0, 1) ** 0.85)
-    edge = np.minimum(np.arange(h), h - 1 - np.arange(h))
-    fig = np.array(BG) + (fig - BG) * np.minimum(1, edge / 96)[:, None, None]
-    Image.fromarray(fig.round().astype(np.uint8)).save(ROOT / 'static/ink/phone-figure.webp', quality=80, method=6)
+    """Concept D: a 2x cyanotype whose neuron and brushed edge reveal the page's paper."""
+    w, h, s, ss = 390, 326, 2, 8
+    a = np.radians(-14)
+    c, sine = np.cos(a) * 0.66 * ss / F, np.sin(a) * 0.66 * ss / F
+    m = np.array([[c, -sine, 0], [sine, c, 0]])
+    m[:, 2] = np.array([112, 246]) * ss - m[:, :2] @ (SOMA * F)
+    big = cv2.warpAffine(d, m, (w * ss, h * ss), flags=cv2.INTER_LINEAR)
+    cov = smoothstep(cv2.resize(big, (w * s, h * s), interpolation=cv2.INTER_AREA), 0.1, 0.8) * 0.94
+
+    rng = np.random.default_rng(11)
+    yy = np.arange(h * s)[:, None] / s
+
+    def noise(sx, sy):
+        # Blur and normalize on the full lab viewport before cropping the masthead.
+        a = rng.normal(size=(844 * s, w * s)).astype(np.float32)
+        a = cv2.GaussianBlur(a, (0, 0), sigmaX=sx, sigmaY=sy)
+        return a[:h * s] / a.std()
+
+    edge = 312 + 3.2 * noise(70, 30) + 1.6 * noise(9, 9) + noise(26, 1.6)
+    coat = 1 - smoothstep(yy - edge, -0.9, 0.9)
+    pool = 0.05 * np.exp(-((yy - edge + 5) / 5) ** 2)
+    tone = np.clip(0.94 + 0.013 * noise(150, 5) + 0.02 * noise(60, 50) + 0.012 * noise(0.9, 0.9) + pool, 0, 1)
+
+    fig = np.empty((h * s, w * s, 4), np.uint8)
+    fig[..., :3] = (0, 53, 102)
+    fig[..., 3] = (coat * tone * (1 - cov) * 255).round()
+    Image.fromarray(fig).save(ROOT / 'static/ink/phone-figure.webp', quality=84, method=6)
 
 
 # Measured on the homepage: size, the bio's box (l, t, r, b) and the five dots, css px.

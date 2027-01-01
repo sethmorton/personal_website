@@ -47,8 +47,7 @@
 	<span class="sun sr-only">Turn day to night</span>
 </button>
 <div class="flight" data-flight aria-hidden="true">
-	<svg viewBox="-20 -34 40 40"
-		><use href="#wind-seed" x="-20" y="-34" width="40" height="40" /></svg
+	<svg viewBox="-20 -34 40 40"><use href="#wind-seed" x="-20" y="-34" width="40" height="40" /></svg
 	>
 </div>
 
@@ -136,6 +135,9 @@
 			width: 44px;
 			padding: 5px;
 			margin: 0;
+		}
+		:global(:root:not([data-night])) button {
+			top: min(83.6vw, 502px);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
