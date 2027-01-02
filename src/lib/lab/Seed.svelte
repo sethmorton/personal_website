@@ -6,7 +6,7 @@
 	<span class="fall">
 		<svg viewBox="-20 -34 40 40">
 			<symbol id="wind-seed" viewBox="-20 -34 40 40" overflow="visible">
-				<g id="wind-floss" fill="none" stroke="var(--gold)" stroke-linecap="round">
+				<g id="wind-floss" fill="none" stroke="var(--charge)" stroke-linecap="round">
 					<path
 						stroke-width="0.8"
 						d="M0-6V-1M0-6L-11-17M0-6L-7.5-21M0-6L-2.8-23.5M0-6L2.8-23.5M0-6L7.5-21M0-6L11-17"
@@ -18,8 +18,8 @@
 				</g>
 				<path
 					id="wind-grain"
-					fill="var(--gold)"
-					stroke="var(--gold)"
+					fill="var(--charge)"
+					stroke="var(--charge)"
 					stroke-width="0.8"
 					d="M0-2.6C2.4-.8 2.3 2.6 0 4.6-2.3 2.6-2.4-.8 0-2.6Z"
 				/>

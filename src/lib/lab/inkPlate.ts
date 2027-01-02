@@ -330,10 +330,30 @@ void main() {
 		vTouch += weight * length(v) / 4.;
 	}
 	vTouch = clamp(vTouch, 0., 1.) * uGain;
-	vec2 beat = vec2(0.);
-	if (uGain > 0. && uWaves > 0 && dot(s, s) < 72900.)
-		beat = -.045 * s * lift(m.r * uDMax, 63) * exp(-dot(s, s) / 8100.);
-	gl_Position = place(uAt + sway(aPos, m.b) + uGain * (m.b * o + beat));
+	o *= m.b;
+	// The cell body breathes, and a signal that reaches it makes it pump and the limbs draw in
+	// after it. On its way there it throws its own branch to one side.
+	float r = max(length(s), 1.), body = exp(-r * r / 8100.), pump = .022 * sin(uBreeze.y);
+	vec2 away = s / r;
+	vec3 near[9];
+	if (uWaves > 0) for (int j = 0; j < 9; j++)
+		near[j] = texelFetch(uMetaTex, clamp(ivec2(aUv * vec2(size)) + 3 * ivec2(j % 3 - 1, j / 3 - 1), ivec2(0), size - 1), 0).rgb;
+	for (int i = 0; i < uWaves; i++) {
+		float kick = uKick[i];
+		if (kick == 0.) continue;
+		if (uMask[i] == 63) {
+			float ms = uWave[i].x / uWave[i].y;
+			pump -= .014 * kick * swing(ms);
+			o -= m.b * kick * uK * away * swing(ms - r / (1.3 * uK));
+			continue;
+		}
+		// Only as much as there is of its branch round here, so that the fibres beside it give way
+		// by degrees and the drawing never tears.
+		float n = 0., d = 0.;
+		for (int j = 0; j < 9; j++) if ((int(round(near[j].g * 255.)) & uMask[i]) != 0) { n++; d += near[j].r; }
+		if (n > 0.) o += m.b * kick * uK * min(n / 4., 1.) * vec2(-away.y, away.x) * swing(since(i, d / n * uDMax));
+	}
+	gl_Position = place(uAt + sway(aPos, m.b) + uGain * (o + pump * body * s));
 	vUv = aUv;
 }`;
 export const PLATE_FRAGMENT = `
@@ -406,13 +426,13 @@ void main() {
 	if (awake) {
 		float a = 1. - exp(-3.6 * halo(vUv, size));
 		if (a == 0. && cov <= .002) discard;
-		paper = mix(mix(paper, HEX(0xFFEAB8), a), HEX(0xFFD27A), .65 * a * a);
+		paper = mix(mix(paper, HEX(0xDCE2E0), a), HEX(0xB4C5CC), .5 * a * a);
 		paper = mix(uPaper, paper, feather());
 	} else if (cov <= .002) discard;
 	vec3 col = uPal[16];
 	if (q > 0.) {
 		vec2 plate = vUv * vec2(textureSize(uInkTex, 0)) / 1.5;
-		col = ember(clamp(q * (.86 + .26 * noise(plate / 2.6)), 0., 1.));
+		col = charge(clamp(q * (.86 + .26 * noise(plate / 2.6)), 0., 1.));
 	}
 	color = vec4(mix(paper, col, cov * feather()), 1.);
 }`;

@@ -24,8 +24,10 @@ import './ink.css';
 const V_SIGNAL = 0.9; // plate px per ms: an essay's signal reaches the soma in under a second
 const V_IDLE = 0.45;
 const V_RINGS = 0.18; // slow enough that the soma's contour rings darken one after another
-const V_BLOOM = 0.4; // ...and by day gold opens through it in one breath
+const V_BLOOM = 0.4; // ...and by day the charge opens through it in one breath
 const CELL = 110; // plate px from its middle at which a signal hands over to the cell body
+const KICK = 13; // plate px by which a signal throws its branch aside by day...
+const FLINCH = 10; // ...and the whole cell in on itself when it arrives
 const FRAME_MS = 33; // the slow current steps at 30 fps: every other frame of a 60 Hz screen
 const QUIET = [1600, 7000]; // ms before the cell first fires on its own, by day and at night
 const LAG = 1800; // ms by which the crown's breeze follows the clock of the grass below it
@@ -89,6 +91,7 @@ export function mountInk({
 		last = 0,
 		drawn = 0,
 		hovered = -1,
+		struck = -1, // the essay that fired last
 		idle = 0,
 		resize = 0,
 		calm = 0,
@@ -328,10 +331,10 @@ export function mountInk({
 		spark(night ? 0.6 : 0.5, V_IDLE);
 		wake();
 	}
-	const spark = (strength: number, v: number) => {
-		const t0 = performance.now();
-		waves.push({ mask: ALL, t0, v, inward: false, D: 900, strength, hover: false });
-	};
+	const push = (wv: Omit<Wave, 't0'>) => waves.push({ t0: performance.now(), ...wv });
+	const after = (ms: number, then: () => void) => timers.push(window.setTimeout(then, ms));
+	const spark = (strength: number, v: number) =>
+		push({ mask: ALL, v, inward: false, D: 900, strength, hover: false, kick: 1.5 * FLINCH });
 
 	/** Essay i fires: its signal runs back to the soma, the rings darken, then it travels out to the related essays. */
 	const fire = (i: number) => {
@@ -342,46 +345,35 @@ export function mountInk({
 		if (real) for (const wv of waves) wv.fadeAt ??= now; // its own firing gives way
 		lit[i] = 1;
 		strengthen(i, 0.05);
-		waves.push({
+		const side = i < struck ? -1 : 1; // the way the hand went down the list
+		struck = i;
+		const soma = real ? { v: V_BLOOM, D: 150, strength: 1 } : { v: V_RINGS, D: 110, strength: 0.9 };
+		push({
 			mask: 1 << i,
-			t0: now,
 			v: V_SIGNAL,
 			inward: true,
 			D: termD[i],
 			strength: 1,
-			hover: true
+			hover: true,
+			kick: side * KICK
 		});
-		timers.push(
-			window.setTimeout(
-				() => {
-					const t0 = performance.now();
-					waves.push({
-						mask: ALL,
-						t0,
-						v: real ? V_BLOOM : V_RINGS,
-						inward: false,
-						D: real ? 150 : 110,
-						strength: real ? 1 : 0.9,
-						hover: true
-					});
-					for (const r of related[i]) {
-						waves.push({
-							mask: 1 << r,
-							t0,
-							v: V_SIGNAL,
-							inward: false,
-							D: termD[r],
-							strength: 0.55 + 0.45 * learned[r],
-							hover: true
-						});
-						timers.push(window.setTimeout(() => (lit[r] = 1), termD[r] / V_SIGNAL));
-						strengthen(r, 0.02);
-					}
-					wake();
-				},
-				(termD[i] - (real ? CELL : 0)) / V_SIGNAL
-			)
-		);
+		after((termD[i] - (real ? CELL : 0)) / V_SIGNAL, () => {
+			push({ mask: ALL, inward: false, hover: true, kick: FLINCH, ...soma });
+			for (const r of related[i]) {
+				push({
+					mask: 1 << r,
+					v: V_SIGNAL,
+					inward: false,
+					D: termD[r],
+					strength: 0.55 + 0.45 * learned[r],
+					hover: true,
+					kick: r < i ? KICK : -KICK // towards the essay it comes from
+				});
+				after(termD[r] / V_SIGNAL, () => (lit[r] = 1));
+				strengthen(r, 0.02);
+			}
+			wake();
+		});
 		wake();
 	};
 

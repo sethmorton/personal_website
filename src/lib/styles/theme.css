@@ -7,6 +7,7 @@
 	--blue: #28617a;
 	--rule: #d8d9df;
 	--gold: #b07a1e;
+	--charge: #071f3e; /* what the homepage's drawings light up with */
 	--grass: #044575;
 	--ink-blend: darken; /* drawings on the paper */
 	--art: none; /* filter for pictures made for light paper */
@@ -44,6 +45,7 @@
 		--blue: #93c6dc;
 		--rule: #2c3f55;
 		--gold: #f0b954;
+		--charge: var(--gold);
 		--grass: #8fc0a6;
 		--ink-blend: lighten;
 		/* Ink turns light and keeps its hue; the picture's paper, now near black, screens away. */

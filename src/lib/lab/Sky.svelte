@@ -14,12 +14,7 @@
 	const dots = (at: number[][]) =>
 		at.map(([x, y]) => `M${x.toFixed(1)} ${y.toFixed(1)}h0`).join('');
 	const moon = dots(spiral(330, 1.1).filter(([x, y]) => Math.hypot(x + 9, y + 6) > 18.5));
-	const sun = dots([
-		...spiral(48, 1.35),
-		...Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6).flatMap((a, i) =>
-			(i % 2 ? [13.5] : [13.5, 17]).map((r) => [r * Math.cos(a), r * Math.sin(a)])
-		)
-	]);
+	const sun = dots(spiral(150, 1.1));
 
 	const rand = seeded(7);
 	// Percent of the page, clear of its two columns of words.
@@ -90,7 +85,7 @@
 		aspect-ratio: 1;
 		margin: calc(clamp(44px, 3.2vw, 110px) / -2);
 		border-radius: 50%;
-		color: var(--gold);
+		color: var(--blue);
 		touch-action: manipulation;
 	}
 	button svg {

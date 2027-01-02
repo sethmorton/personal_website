@@ -193,6 +193,8 @@ void main() {
 	vec2 p0 = bend(aA.xy, aE.x, aD.x), p1 = bend(aA.zw, aE.y, aD.y), p2 = bend(aB.xy, aE.z, aD.z);
 	vec2 a = (p0 + p1) / 2., c = (p1 + p2) / 2.;
 	vec2 p = mix(mix(a, p1, t), mix(p1, c, t), t);
+	// By day the pen line to the dot is a string held at both ends.
+	if (uFixed) p.y += uGain * uK * sin(3.14159 * (float(gl_InstanceID & 63) + t - .5) / 63.) * thrown(mix(aC.z, aC.w, t), mask).x;
 	vec2 dir = mix(p1 - a, c - p1, t);
 	if (dot(dir, dir) < 1e-6) dir = c - a;
 	dir = dot(dir, dir) < 1e-9 ? vec2(1, 0) : normalize(dir);
@@ -207,7 +209,7 @@ void main() {
 	i += (1. - i) * .85 * q;
 	// At night even the faint ends where two twigs meet must show against the sky.
 	float lw = max(w, uNight ? .95 : .7);
-	vColor = !uNight && uFixed ? ember(q)
+	vColor = !uNight && uFixed ? charge(q)
 		: glow(ink(clamp(i * w / lw, uNight ? .5 : 0., 1.)), q, to, mix(aC.z, aC.w, t));
 	lw *= uFull * (.22 + .78 * easeOut(clamp((uAge - to) / ${f(SWELL)}, 0., 1.)));
 	if (uLine) {
@@ -247,7 +249,8 @@ void main() {
 	float q = lift(aB.x, mask);
 	float bud = clamp((uAge - aC) / (essay ? ${f(BLOOM)} : ${f(BUD)}), 0., 1.);
 	vR = aA.z * uK * uFull * (1. + (essay && !uNight ? .2 : .5) * q) * easeOut(bud) * uDpr;
-	vColor = essay ? (uNight ? uGold : ember(q))
+	if (essay) vR *= 1. + .02 * thrown(aB.x, mask).y; // the drop gulps
+	vColor = essay ? (uNight ? uGold : charge(q))
 		: glow(ink(aA.w + (1. - aA.w) * q), q, aC, aB.x);
 	vAt = (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.) * (vR + 1.);
 	vec2 p = essay ? aA.xy : sway(stray(aA.xy, aC), aB.y);
@@ -507,6 +510,9 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 			const eddyPhase = EDDIES.map(phase),
 				breezePhase = BREEZE.map(phase);
 			const masks = latest.map((wv) => wv.mask);
+			const kicks = latest.map((wv) =>
+				s.night ? 0 : (wv.kick ?? 0) * waveStrength(wv, now, true)
+			);
 			const off = s.night ? undefined : latest.map((wv) => (wv.hover ? drainFront(wv, now) : -1));
 			const mesh = !clear && !s.night && plateGpu.ready && full > 0 && meshProgram;
 			const real = s.realPlate;
@@ -535,6 +541,7 @@ export function inkRenderer(canvas: HTMLCanvasElement, clear: boolean) {
 					gl.uniform4fv(u('uWave'), front);
 					gl.uniform1iv(u('uMask'), masks);
 					if (off) gl.uniform1fv(u('uOff'), off);
+					gl.uniform1fv(u('uKick'), kicks);
 				}
 				gl.uniform1f(u('uFeather'), s.feather);
 				gl.uniform1i(u('uHide'), gone < 0 ? 0 : 1 << gone);

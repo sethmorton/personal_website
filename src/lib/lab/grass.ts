@@ -1,6 +1,6 @@
 // The ground the homepage cell grows over: a strip of grass along the foot of the page, in the
 // same ink. Every blade can be counted, as in Rawls's thought experiment (philosophy page), and
-// a counted one stays gold. It moves in a light wind and parts around the pointer.
+// a counted one stays lit. It moves in a light wind and parts around the pointer.
 
 import { isNight, onLight } from './daylight';
 import { seeded } from './plateInk';
@@ -77,17 +77,17 @@ export function mountGrass(
 ) {
 	const g = canvas.getContext('2d')!;
 	const motion = matchMedia('(prefers-reduced-motion: reduce)');
-	let gold = '',
+	let lit = '',
 		inks: string[] = []; // each tone's, then the aimed blade's and the counted ones'
 	const ink = () => {
 		const css = getComputedStyle(canvas);
 		const [paper, own] = ['--paper', '--grass'].map((v) => css.getPropertyValue(v));
-		gold = css.getPropertyValue('--gold');
+		lit = css.getPropertyValue('--charge');
 		inks = Array.from(
 			{ length: TONES },
 			(_, i) => `color-mix(in srgb, ${own} ${30 + 18 * i}%, ${paper})`
 		);
-		inks.push(`color-mix(in srgb, ${gold} 70%, ${own})`, gold);
+		inks.push(`color-mix(in srgb, ${lit} 70%, ${own})`, lit);
 	};
 	let blades: Blade[] = [];
 	let w = 0,
@@ -227,7 +227,7 @@ export function mountGrass(
 		});
 		g.font = 'italic 400 16px Literata, Georgia, serif';
 		g.textAlign = 'center';
-		g.fillStyle = gold;
+		g.fillStyle = lit;
 		for (const p of pops) {
 			const u = (now - p.at) / POP_MS;
 			g.globalAlpha = Math.max(0, 1 - u * u);

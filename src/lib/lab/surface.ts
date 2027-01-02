@@ -74,7 +74,6 @@ export const rgb = (css: string) => {
 /** The tree's inks after dark, from the paper up: moonlit where the cell is darkest by day. */
 const NIGHT = ['#0c1a2c', '#1f4b66', '#4b93b5', '#a5d0dc', '#f4f8f1'];
 const GOLD = [0.94, 0.72, 0.33];
-const LEAF = [0.84, 0.6, 0.18]; // ...and by day: --gold's hue, as bright as leaf on paper
 const nightInks = (steps: number) =>
 	Array.from({ length: steps }, (_, i) => {
 		const f = (i / (steps - 1)) * (NIGHT.length - 1),
@@ -89,7 +88,6 @@ function inksNow(pal: number[][]) {
 		night = isNight();
 	return {
 		night,
-		gold: night ? GOLD : LEAF,
 		pal: night ? nightInks(pal.length) : pal,
 		paper: rgb(css.backgroundColor)
 	};

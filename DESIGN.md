@@ -18,9 +18,11 @@ Use `site-page`, `page-nav`, `page-header`, `page-title`, `page-description`, an
 
 On the first visit the neuron grows from the cell body to the dots beside the essays. Links are readable and tappable from the start. The entrance doesn't replay when a reader returns. On desktop a branch travels into the margin as the contents nerve, and back when the reader returns. Phones keep the branches on the homepage and leave the reading margin clear.
 
+By day a signal moves the ink as well as darkening it. Pointing at an essay plucks its branch, the twitch runs down to the cell body, which pumps, and the limbs draw in and let go. Running down the list strums the branches one after another. It fires once per visit, then stays wet and quiet while the pointer is there. The sizes are `KICK` and `FLINCH` in `inkNeurons.ts`. The essay dots and titles never move.
+
 Night follows the visitor's clock (19:30 to 6:00) unless they choose the sun or moon. The choice is remembered. At night a drifting seed plants itself, roots spread and the tree grows towards the writing. At daybreak a seed carries the eye across to the neuron, which grows out to those same essays. Reduced motion shows the finished drawing immediately. Pictures made for light paper go through `--art` and `--art-blend`, which turn their ink light and let their paper disappear; give an image whose colors are data the class `heatmap` to keep them.
 
-The cell grows over grass (`Grass.svelte`, `grass.ts`), which comes up last and can be counted blade by blade, after Rawls's grass counter on the philosophy page. A counted blade stays gold (`--gold`, otherwise only the sun and the night's blossoms and seed) and is remembered in the browser. Its words show only while someone is in the grass; on phones they end the page.
+The cell grows over grass (`Grass.svelte`, `grass.ts`), which comes up last and can be counted blade by blade, after Rawls's grass counter on the philosophy page. A counted blade stays lit (`--charge`: dark wet ink by day, gold at night, as for the seed) and is remembered in the browser. Its words show only while someone is in the grass; on phones they end the page.
 
 Article typography and note styles consume the same tokens in `BlogPost.svelte`. Existing illustration pixels and standalone animation HTML/canvas documents retain their own palettes; by day CSS tokens do not recolor those assets.
 
